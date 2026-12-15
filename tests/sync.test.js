@@ -26,7 +26,7 @@ async function device(browser, name) {
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   await ctx.exposeFunction('__fc', fake);
   await ctx.addInitScript(() => {
-    window.__hnFakeCloud = (...a) => window.__fc(...a);
+    window.__hnFakeCloud = (...a) => window.__fc(...a); window.__hnWatchMs = 1500;
     window.__dig = 0; const d = crypto.subtle.digest.bind(crypto.subtle);
     crypto.subtle.digest = (...a) => { window.__dig++; return d(...a); };
   });
@@ -97,12 +97,9 @@ const nStrokes = pg => pg.evaluate(() => { const b = window.__hn.book(); return 
   await stroke(A.pg, 120);
   ok(await badge(A.pg) === 'off', 'A offline nach Strich: ' + await badge(A.pg));
   const nA2 = await nStrokes(A.pg); ok(nA2 > nA1, 'Offline-Strich angekommen');
-  A.pg.on('console', m => console.log('A console', m.text()));
   const before = log.length;
-  await A.pg.evaluate(() => { window.__ev = []; addEventListener('online', () => window.__ev.push('online:' + navigator.onLine)) });
-  await A.ctx.setOffline(false); await A.pg.waitForTimeout(200); console.log('events', await A.pg.evaluate(() => window.__ev.join() + ' onLine=' + navigator.onLine));
+  await A.ctx.setOffline(false);
   await A.pg.waitForTimeout(3500);
-  console.log('state', await A.pg.evaluate(() => JSON.stringify({ err: window.__hn.cloud().err, last: window.__hn.cloud().last, now: Date.now(), tok: !!window.__hn.cloud().tok })));
   ok(log.length > before, 'A gleicht nach Netz-Rückkehr von selbst ab');
   ok(await badge(A.pg) === 'ok', 'A wieder ok: ' + await badge(A.pg));
   // B holt die Änderung
@@ -115,6 +112,37 @@ const nStrokes = pg => pg.evaluate(() => { const b = window.__hn.book(); return 
   // Lokaler Stand von A unverändert (kein media:-Verweis im eigenen Speicher)
   const aImg = await A.pg.evaluate(() => window.__hn.book().pages.flatMap(p => (p.img || []).map(m => m.src.slice(0, 11))));
   ok(aImg.length === 1 && aImg[0] === 'data:image/', 'A behält das Bild lokal als Bilddaten');
+  // Gleiche Stunde auf beiden Geräten bearbeitet -> zusammenführen
+  await B.pg.evaluate(() => window.__hn.lib().tabs.length || 0);
+  await B.pg.evaluate(id => { document.querySelector('#lib.on') || document.querySelector('[data-t=lib]').click() }, aid);
+  await B.pg.waitForTimeout(300);
+  await B.pg.locator('#lBooks [data-l=book]').first().click(); await B.pg.waitForTimeout(500);
+  ok(await nStrokes(B.pg) === nA2, 'B hat die Stunde offen (' + await nStrokes(B.pg) + ' Striche)');
+  const delKey = await B.pg.evaluate(() => JSON.stringify(window.__hn.book().pages[0].s[0].p.slice(0, 6)));
+  await A.ctx.setOffline(true);
+  await stroke(A.pg, 180); await A.pg.waitForTimeout(900);
+  const nA3 = await nStrokes(A.pg);
+  await B.pg.evaluate(() => { window.__hn.book().pages[0].s.shift(); window.__hn.changed() });
+  await stroke(B.pg, 240); await B.pg.click('[data-act=page]'); await B.pg.waitForTimeout(900);
+  const nB3 = await nStrokes(B.pg), pB = await B.pg.evaluate(() => window.__hn.book().pages.length);
+  await B.pg.evaluate(() => window.__hn.sync()); await B.pg.waitForTimeout(300);
+  await A.ctx.setOffline(false); await A.pg.waitForTimeout(3000);
+  const sa = await A.pg.evaluate(() => ({ n: window.__hn.book().pages.reduce((a, p) => a + p.s.length, 0), pages: window.__hn.book().pages.length, titles: window.__hn.lib().books.map(b => b.title), first: JSON.stringify(window.__hn.book().pages[0].s.map(s => s.p.slice(0, 6))) }));
+  const want = nB3 + (nA3 - nA2);
+  ok(sa.n === want, 'A nach Zusammenführen: ' + sa.n + ' Striche (erwartet ' + want + ')');
+  ok(sa.pages === pB, 'A hat die neue Seite von B: ' + sa.pages + '/' + pB);
+  ok(!sa.titles.some(t => /Konflikt/.test(t)), 'keine Konflikt-Kopie: ' + sa.titles.join(' | '));
+  ok(!sa.first.includes(delKey.slice(1, -1)), 'von B gelöschter Strich ist auch auf A weg');
+  await B.pg.evaluate(() => window.__hn.sync()); await B.pg.waitForTimeout(500);
+  const sb = await B.pg.evaluate(() => ({ n: window.__hn.book().pages.reduce((a, p) => a + p.s.length, 0), pages: window.__hn.book().pages.length }));
+  ok(sb.n === want && sb.pages === pB, 'B hat danach denselben Stand: ' + sb.n + ' Striche, ' + sb.pages + ' Seiten');
+  ok(await badge(A.pg) === 'ok' && await badge(B.pg) === 'ok', 'beide Symbole grün');
+
+  // Änderung auf B kommt ohne Zutun auf A an (Beobachter)
+  await stroke(B.pg, 300); await B.pg.waitForTimeout(900); await B.pg.evaluate(() => window.__hn.sync()); await B.pg.waitForTimeout(300);
+  const nB4 = await nStrokes(B.pg); await A.pg.waitForTimeout(3500);
+  ok(await nStrokes(A.pg) === nB4, 'A übernimmt Bs neuen Strich von selbst: ' + await nStrokes(A.pg) + '/' + nB4);
+
   await A.pg.click('#cloudB'); await A.pg.waitForTimeout(300);
   ok(/Cloud: Testwolke/.test(await A.pg.locator('#dlg.on h3').textContent().catch(() => '')), 'Tippen aufs Symbol öffnet den Cloud-Dialog');
   await A.pg.click('#dlg [data-d=no]');

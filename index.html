@@ -2071,7 +2071,8 @@ const PROV={
       const h={'Content-Type':'application/octet-stream'};if(rev)h['If-Match']=rev;else if(rev===null)h['If-None-Match']='*';
       const r=await cfetch(this.u(p)+':/content',{method:'PUT',headers:h,body:blob});
       if(r.status===412||r.status===409)throw new CloudConflict();if(!r.ok)throw new Error('OneDrive '+r.status);return(await r.json()).eTag},
-    async del(p){const r=await cfetch(this.u(p),{method:'DELETE'});if(!r.ok&&r.status!==404)throw new Error('OneDrive '+r.status)}},
+    async del(p){const r=await cfetch(this.u(p),{method:'DELETE'});if(!r.ok&&r.status!==404)throw new Error('OneDrive '+r.status)},
+    async head(p){const r=await cfetch(this.u(p)+'?$select=eTag');if(r.status===404)return null;if(!r.ok)throw new Error('OneDrive '+r.status);return(await r.json()).eTag}},
   dropbox:{name:'Dropbox',
     auth:'https://www.dropbox.com/oauth2/authorize',token:'https://api.dropboxapi.com/oauth2/token',scope:'',extra:{token_access_type:'offline'},
     arg:o=>JSON.stringify(o).replace(/[\u007f-￿]/g,c=>'\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4)),
@@ -2080,13 +2081,20 @@ const PROV={
     async put(p,blob,rev){const mode=rev?{'.tag':'update',update:rev}:rev===null?{'.tag':'add'}:{'.tag':'overwrite'};
       const r=await cfetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','Dropbox-API-Arg':this.arg({path:'/'+p,mode,mute:true,autorename:false})},body:blob});
       if(r.status===409)throw new CloudConflict();if(!r.ok)throw new Error('Dropbox '+r.status);return(await r.json()).rev},
-    async del(p){const r=await cfetch('https://api.dropboxapi.com/2/files/delete_v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'/'+p})});if(!r.ok&&r.status!==409)throw new Error('Dropbox '+r.status)}},
+    async del(p){const r=await cfetch('https://api.dropboxapi.com/2/files/delete_v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'/'+p})});if(!r.ok&&r.status!==409)throw new Error('Dropbox '+r.status)},
+    async head(p){const r=await cfetch('https://api.dropboxapi.com/2/files/get_metadata',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'/'+p})});if(r.status===409)return null;if(!r.ok)throw new Error('Dropbox '+r.status);return(await r.json()).rev},
+    // wartet bis zu 90 s, ob sich im App-Ordner etwas ändert (Dropbox meldet das von selbst)
+    async cursor(sig){const c=await cfetch('https://api.dropboxapi.com/2/files/list_folder/get_latest_cursor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'',recursive:false}),signal:sig});
+      if(!c.ok)throw new Error('Dropbox '+c.status);return(await c.json()).cursor},
+    async watch(cursor,sig){const r=await fetch('https://notify.dropboxapi.com/2/files/list_folder/longpoll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cursor,timeout:90}),signal:sig});
+      if(!r.ok)throw new Error('Dropbox '+r.status);const j=await r.json();return{changes:!!j.changes,backoff:+j.backoff||0}}},
 };
 // Test-Anbieter (nur wenn eine Testumgebung window.__hnFakeCloud bereitstellt)
 if(window.__hnFakeCloud)PROV.fake={name:'Testwolke',fake:true,
   async get(p){const r=await window.__hnFakeCloud('get',p);return r?{blob:new Blob([Uint8Array.from(atob(r.b),c=>c.charCodeAt(0))]),rev:r.rev}:null},
   async put(p,blob,rev){const b=b64u(await blob.arrayBuffer()).replace(/-/g,'+').replace(/_/g,'/');const r=await window.__hnFakeCloud('put',p,b+'='.repeat((4-b.length%4)%4),rev===undefined?'*':rev);if(r==='conflict')throw new CloudConflict();return r},
-  async del(p){await window.__hnFakeCloud('del',p)}};
+  async del(p){await window.__hnFakeCloud('del',p)},
+  async head(p){const r=await window.__hnFakeCloud('get',p);return r?r.rev:null}};
 const P_=()=>PROV[cloud.prov];
 async function saveCloud(){await store.set('cloud',{prov:cloud.prov,wasIn:cloud.wasIn||!!cloud.tok,tok:cloud.tok,base:cloud.base,media:cloud.media,rev:cloud.rev,last:cloud.last}).catch(()=>{})}
 async function cfetch(url,o={},retry=true){
@@ -2103,7 +2111,7 @@ async function tokReq(body){
 }
 async function refreshTok(){if(!cloud.tok||!cloud.tok.rt)throw new CloudAuth();try{await tokReq({grant_type:'refresh_token',refresh_token:cloud.tok.rt,...(P_().scope?{scope:P_().scope}:{})})}catch(e){cloud.tok=null;await saveCloud();throw new CloudAuth()}}
 async function cloudLogin(prov,silent){
-  if(PROV[prov].fake){if(cloud.prov!==prov){cloud.base=null;cloud.media={}}cloud.prov=prov;cloud.tok={at:'x',rt:'x',exp:Date.now()+864e5};await saveCloud();return cloudSync()}
+  if(PROV[prov].fake){if(cloud.prov!==prov){cloud.base=null;cloud.media={}}cloud.prov=prov;cloud.tok={at:'x',rt:'x',exp:Date.now()+864e5};await saveCloud();return cloudSync().then(r=>{cloudWatch();return r})}
   if(!CLIENT[prov]){toast(PROV[prov].name+' ist noch nicht eingerichtet (Client-ID fehlt).',4500);return}
   flushAll();
   const ver=rnd(48),st=rnd(16),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
@@ -2144,9 +2152,37 @@ async function mediaIn(ref){
 }
 async function mapMedia(d,f){for(const p of d.pages||[]){if(p.bg)p.bg.src=await f(p.bg.src);for(const m of p.img||[])m.src=await f(m.src);for(const a of p.app||[])if(a.snap)a.snap=await f(a.snap)}return d}
 async function localBook(id){const o=open.get(id);return o&&!o.book.composite?packBook(o.book):await store.get('book:'+id).catch(()=>null)}
-async function upBook(m){const d=await localBook(m.id);if(!d)return;const c=store.mode==='mem'&&!open.has(m.id)?JSON.parse(JSON.stringify(d)):d;await mapMedia(c,mediaOut);
-  await P_().put('books/'+m.id+'.json',new Blob([JSON.stringify(c)],{type:'application/json'}))}
-async function downBook(id){const r=await P_().get('books/'+id+'.json');if(!r)return null;const d=JSON.parse(await r.blob.text());await mapMedia(d,mediaIn);return d}
+// Lokale Stunde mit Bildverweisen statt Bilddaten (lädt neue Bilder dabei hoch)
+async function refBook(id){const d=await localBook(id);if(!d)return null;const c=store.mode==='mem'&&!open.has(id)?JSON.parse(JSON.stringify(d)):d;return mapMedia(c,mediaOut)}
+// cbase:<id> = Stand der Stunde beim letzten Abgleich; Grundlage für das Zusammenführen
+async function upBook(m){const c=await refBook(m.id);if(!c)return;const t=JSON.stringify(c);
+  await P_().put('books/'+m.id+'.json',new Blob([t],{type:'application/json'}));await store.set('cbase:'+m.id,JSON.parse(t)).catch(()=>{})}
+async function downBook(id){const r=await P_().get('books/'+id+'.json');if(!r)return null;const t=await r.blob.text(),d=JSON.parse(t);await mapMedia(d,mediaIn);await store.set('cbase:'+id,JSON.parse(t)).catch(()=>{});return d}
+// Drei-Wege-Zusammenführung einer Stunde (Bs = letzter gemeinsamer Stand, L = hier, R = Cloud)
+const jeq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const pick3=(b,l,r)=>jeq(l,b)?r:jeq(r,b)?l:r;
+function mergeIds(Bs,L,R){Bs=Bs||[];L=L||[];R=R||[];
+  const bm=new Map(Bs.map(x=>[x.id,x])),lm=new Map(L.map(x=>[x.id,x])),out=[];
+  for(const r of R){const l=lm.get(r.id),b=bm.get(r.id);if(!l){if(b&&jeq(r,b))continue;out.push(r)}else out.push(pick3(b,l,r))}
+  const rm=new Set(R.map(x=>x.id));
+  for(const l of L){if(rm.has(l.id))continue;const b=bm.get(l.id);if(b&&jeq(l,b))continue;
+    const i=L.indexOf(l);let at=out.length;for(let k=i-1;k>=0;k--){const j=out.findIndex(x=>x.id===L[k].id);if(j>=0){at=j+1;break}}out.splice(at,0,l)}
+  return out;
+}
+function mergeStrokes(Bs,L,R){const key=s=>JSON.stringify(s),cnt=a=>{const m=new Map();for(const s of a||[]){const k=key(s);m.set(k,(m.get(k)||0)+1)}return m};
+  const cb=cnt(Bs),cl=cnt(L),cr=cnt(R),want=new Map();
+  for(const k of new Set([...cl.keys(),...cr.keys()])){const nb=cb.get(k)||0,nl=cl.get(k)||0,nr=cr.get(k)||0;want.set(k,nb?Math.max(0,nl+nr-nb):Math.max(nl,nr))}
+  const out=[];for(const s of [...(R||[]),...(L||[])]){const k=key(s),n=want.get(k);if(n>0){out.push(s);want.set(k,n-1)}}
+  return out;
+}
+function mergePage(b,l,r){b=b||{};const o={id:r.id};
+  const tpl=pick3(b.tpl,l.tpl,r.tpl),bg=pick3(b.bg,l.bg,r.bg),app=mergeIds(b.app,l.app,r.app),img=mergeIds(b.img,l.img,r.img);
+  if(tpl)o.tpl=tpl;if(bg)o.bg=bg;if(app.length)o.app=app;if(img.length)o.img=img;o.s=mergeStrokes(b.s,l.s,r.s);return o}
+function mergeBook(Bs,L,R){
+  const bp=new Map((Bs.pages||[]).map(p=>[p.id,p])),lp=new Map((L.pages||[]).map(p=>[p.id,p]));
+  const pages=mergeIds(Bs.pages,L.pages,R.pages).map(p=>{const l=lp.get(p.id),r=(R.pages||[]).find(x=>x.id===p.id);return l&&r?mergePage(bp.get(p.id),l,r):p});
+  return{...R,pages:pages.length?pages:R.pages};
+}
 const metaKeys=m=>({id:m.id,title:m.title,cls:m.cls,created:m.created,modified:m.modified,np:m.np});
 function mergeTree(L,R,Bs){   // Schuljahre/Klassen: 3-Wege-Abgleich nach id
   const out=[],bm=new Map((Bs||[]).map(x=>[x.id,x])),rm=new Map(R.map(x=>[x.id,x])),seen=new Set();
@@ -2187,22 +2223,28 @@ async function syncOnce(){
   const years=mergeTree(lib.years,R.years||[],base.years);
   // Stunden
   const Lm=new Map(lib.books.map(m=>[m.id,m])),Rm=new Map((R.books||[]).map(m=>[m.id,m])),ids=new Set([...Lm.keys(),...Rm.keys()]);
-  const books=[],nb={},changedOpen=new Set();let nUp=0,nDown=0,nDel=0,nConf=0;
+  const books=[],nb={},changedOpen=new Set();let nUp=0,nDown=0,nDel=0,nConf=0,nMerge=0;
   for(const id of ids){
     const L=Lm.get(id),Rb=Rm.get(id),b=bb[id];
     const lc=L&&(!b||L.modified>b),rc=Rb&&(!b||Rb.modified>b);
     if(L&&Rb){
       if(L.modified===Rb.modified){books.push(metaKeys(L));nb[id]=L.modified;continue}
       if(lc&&!rc||(!b&&L.modified>Rb.modified)){await upBook(L);nUp++;books.push(metaKeys(L));nb[id]=L.modified;continue}
-      if(lc&&rc&&b){ // beide geändert: Fremdes übernehmen, eigenes als Kopie behalten
+      if(lc&&rc&&b){ // beide geändert: zusammenführen, wenn der gemeinsame Stand bekannt ist
+        const bs=await store.get('cbase:'+id).catch(()=>null),rr=bs&&await p.get('books/'+id+'.json');
+        if(bs&&rr){const loc=await refBook(id),mg=mergeBook(bs,loc,JSON.parse(await rr.blob.text())),t=JSON.stringify(mg);
+          await p.put('books/'+id+'.json',new Blob([t],{type:'application/json'}),rr.rev);
+          await store.set('cbase:'+id,JSON.parse(t)).catch(()=>{});await store.set('book:'+id,await mapMedia(mg,mediaIn));
+          Object.assign(L,metaKeys(Rb),{modified:Math.max(Date.now(),Rb.modified+1),np:mg.pages.length});changedOpen.add(id);nMerge++;books.push(metaKeys(L));nb[id]=L.modified;continue}
+        // ohne gemeinsamen Stand: Fremdes übernehmen, eigenes als Kopie behalten
         const mine=await localBook(id),cid=uid();await store.set('book:'+cid,{...mine,id:cid});
         const cm={...metaKeys(L),id:cid,title:L.title+' (Konflikt, dieses Gerät)',modified:Date.now()};lib.books.push(cm);await upBook(cm);books.push(metaKeys(cm));nb[cid]=cm.modified;nConf++}
       const d=await downBook(id);if(d){await store.set('book:'+id,d);Object.assign(L,metaKeys(Rb));changedOpen.add(id);nDown++}
       books.push(metaKeys(Rb));nb[id]=Rb.modified;continue;
     }
-    if(L){if(b&&!lc){await delBook(id);nDel++;continue}       // in der Cloud gelöscht
+    if(L){if(b&&!lc){await delBook(id);store.del('cbase:'+id).catch(()=>{});nDel++;continue}       // in der Cloud gelöscht
       await upBook(L);nUp++;books.push(metaKeys(L));nb[id]=L.modified;continue}
-    if(Rb){if(b&&!rc){await p.del('books/'+id+'.json').catch(()=>{});continue}   // hier gelöscht
+    if(Rb){if(b&&!rc){await p.del('books/'+id+'.json').catch(()=>{});store.del('cbase:'+id).catch(()=>{});continue}   // hier gelöscht
       const d=await downBook(id);if(!d)continue;await store.set('book:'+id,d);lib.books.push(metaKeys(Rb));nDown++;books.push(metaKeys(Rb));nb[id]=Rb.modified}
   }
   lib.books=lib.books.filter(m=>books.some(x=>x.id===m.id));
@@ -2220,8 +2262,23 @@ async function syncOnce(){
   if(B&&!open.has(B.id)){B=null}
   lib.tabs=lib.tabs.filter(id=>metaOf(id)||isClassDoc(id));
   saveLib(true);renderTabs();buttons();if(libEl.classList.contains('on'))renderLib();refreshPanel&&refreshPanel(true);
-  if(nDown||nConf||nDel)toast('Abgeglichen: '+[nDown&&nDown+' geladen',nUp&&nUp+' hochgeladen',nDel&&nDel+' gelöscht',nConf&&nConf+' Konflikt-Kopie'].filter(Boolean).join(', '),3500);
+  if(nDown||nConf||nDel||nMerge)toast('Abgeglichen: '+[nDown&&nDown+' geladen',nUp&&nUp+' hochgeladen',nMerge&&nMerge+' zusammengeführt',nDel&&nDel+' gelöscht',nConf&&nConf+' Konflikt-Kopie'].filter(Boolean).join(', '),3500);
 }
+// Änderungen vom anderen Gerät schnell übernehmen, solange die App sichtbar ist:
+// Dropbox meldet Änderungen per Long-Poll; sonst (oder wenn das scheitert) alle 30 s nur die Version von lib.json prüfen.
+let watchOn=false,watchAb=null;const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
+function cloudWatch(){if(watchOn||!cloud.tok||document.hidden)return;watchOn=true;
+  // Reihenfolge: erst Merker holen, dann abgleichen, dann auf Änderungen nach dem Merker warten – so geht nichts verloren
+  (async()=>{let poll=!!P_().watch,cur=null;try{while(cloud.tok&&cloud.prov&&!document.hidden){
+    if(!navigator.onLine){await sleepMs(5000);cur=null;continue}
+    if(poll){watchAb=new AbortController();try{if(!cur){cur=await P_().cursor(watchAb.signal);await cloudSync()}
+        const r=await P_().watch(cur,watchAb.signal);if(r.changes)cur=null;if(r.backoff)await sleepMs(r.backoff*1000)}
+      catch(e){if(document.hidden||!cloud.tok)break;if(e instanceof CloudAuth)break;console.warn('Long-Poll',e);poll=false}continue}
+    await sleepMs(window.__hnWatchMs||30000);if(document.hidden||!cloud.tok||syncing)continue;
+    try{const v=await P_().head('lib.json');if(v!==cloud.rev)await cloudSync()}catch(e){if(e instanceof CloudAuth)break}
+  }}finally{watchOn=false;watchAb=null}})();
+}
+function cloudUnwatch(){if(watchAb)watchAb.abort()}
 async function cloudPDF(blob,name,cls){if(!cloud.tok)return;try{await P_().put('PDF/'+(cls?cls.replace(/[\\/:*?"<>|]+/g,'-')+'/':'')+name,blob);toast('PDF auch in '+P_().name+' abgelegt',2500)}catch(e){console.warn(e)}}
 // OneDrive gibt reinen Web-Apps nur 24 h gültige Refresh-Tokens. Deshalb holt die App beim Start bzw. beim Zurückkehren
 // einen neuen Code per kurzer Weiterleitung ohne Eingabe (prompt=none), solange das Microsoft-Konto angemeldet bleibt.
@@ -2233,7 +2290,7 @@ async function cloudInit(){
   if(cloud.tok)cloud.wasIn=true;
   cloudBadge();
   if(autoRenew())return;
-  if(cloud.prov&&cloud.tok)cloudSync();
+  if(cloud.prov&&cloud.tok)cloudSync().then(cloudWatch);
 }
 // Ungesicherte Änderungen: noch nicht gespeicherte Stunden, seit dem letzten Abgleich geänderte oder gelöschte Stunden
 function cloudDirty(){const bb=cloud.base&&cloud.base.books;if(!bb)return true;if(bookT.size)return true;
@@ -2292,11 +2349,11 @@ function hideHint(){hint.classList.add('off')}
 function toast(m,ms=2600){hint.textContent=m;hint.classList.remove('off');clearTimeout(hintT);hintT=setTimeout(hideHint,ms)}
 
 addEventListener('online',()=>{cloudBadge();if(cloud.tok)setTimeout(()=>cloudSync(),1500)});addEventListener('offline',cloudBadge);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll();cloudSoon(0)}else if(!autoRenew()&&cloud.tok&&Date.now()-cloud.last>60000)cloudSync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll();cloudSoon(0);cloudUnwatch()}else if(!autoRenew()&&cloud.tok){if(Date.now()-cloud.last>60000)cloudSync();cloudWatch()}});
 document.addEventListener('fullscreenchange',()=>buttons());document.addEventListener('webkitfullscreenchange',()=>buttons());
 window.addEventListener('pagehide',flushAll);
 
-window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
+window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>changed(),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Start =====
