@@ -6,6 +6,10 @@ Notiz-App für den Mathematikunterricht, die im Browser läuft (iPad mit Apple P
 - Stundenhefte nach Schuljahr → Klasse → Stunde, Tabs für geöffnete Stunden
 - Stift, Textmarker, Radierer (ganzer Strich/präzise), Lasso, Laserpointer, Formerkennung
 - Geodreieck, Zirkel, Koordinatensystem, Funktionsgraph aus Term, Timer/Stoppuhr, Bilder
+- PDF importieren und beschreiben, Stunde als PDF exportieren
+- HTML-Applets (eigene Datei oder Adresse, z. B. GeoGebra) mit Bedienen/Schreiben-Umschalter
+
+Mitgelieferte Bibliotheken in `lib/`: pdf.js (Apache 2.0) und jsPDF (MIT).
 - Notizen bleiben im Browser des jeweiligen Geräts; Austausch über „Sicherung speichern/laden“
 
 Die App besteht aus statischen Dateien und wird über GitHub Pages ausgeliefert.
