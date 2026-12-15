@@ -49,6 +49,14 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 
 #info{margin-left:auto;padding:0 10px;font-size:13px;color:var(--mut);white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
 body.empty #bar>*{visibility:hidden}
+#tabs>#cloudB{position:sticky;right:0;margin-left:auto;flex:none;background:var(--bar2)}
+#cloudB i{position:absolute;right:8px;bottom:9px;width:9px;height:9px;border-radius:50%;background:var(--ok,#0b8a44);box-shadow:0 0 0 2px var(--bar)}
+#cloudB[data-s=wait] i,#cloudB[data-s=busy] i{background:#e8900c}
+#cloudB[data-s=busy] i{animation:cpulse 1s ease-in-out infinite alternate}
+#cloudB[data-s=off] i{background:#9aa6b5}
+#cloudB[data-s=err] i{background:var(--red)}
+@keyframes cpulse{to{opacity:.25}}
+
 </style>
 <nav id="tabs" aria-label="Geöffnete Notizbücher"></nav>
 <header id="bar">
@@ -1782,6 +1790,7 @@ function buttons(){
   on('[data-act=math]',()=>!!(T&&(T.geo||T.cmp)));
   bar.querySelector('[data-act=undo]').disabled=!T||!T.undo.length;
   bar.querySelector('[data-act=redo]').disabled=!T||!T.redo.length;
+  cloudBadge();
 }
 function showInfo(){
   if(!W||!B){infoEl.textContent='';return}
@@ -1838,13 +1847,16 @@ onTap(pagesEl,b=>{
 function tabLabel(id){if(isClassDoc(id)){const c=classOf(id.slice(6));return'<b>'+esc(c?c.name:'?')+'</b> · alle Stunden'}const m=metaOf(id);if(!m)return'?';const c=classOf(m.cls);return(c?'<b>'+esc(c.name)+'</b> · ':'')+esc(m.title)}
 function renderTabs(){
   tabsEl.innerHTML='<button data-t="lib" aria-label="Bibliothek" title="Bibliothek"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16 5l3.5-1 3 15.5-3.5 1z"/></svg></button>'+
-    lib.tabs.map(id=>`<div class="tab${B&&B.id===id?' on':''}"><button class="tt" data-t="go" data-id="${id}">${tabLabel(id)}</button><button class="tx" data-t="close" data-id="${id}" aria-label="Tab schließen" title="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('');
+    lib.tabs.map(id=>`<div class="tab${B&&B.id===id?' on':''}"><button class="tt" data-t="go" data-id="${id}">${tabLabel(id)}</button><button class="tx" data-t="close" data-id="${id}" aria-label="Tab schließen" title="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')+
+    '<button data-t="cloud" id="cloudB" hidden aria-label="Cloud-Abgleich" title="Cloud-Abgleich"><svg viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.5 4.5 0 007 18z"/></svg><i></i></button>';
+  cloudBadge();
   const on=tabsEl.querySelector('.tab.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   body.classList.toggle('empty',!B);
 }
 onTap(tabsEl,b=>{
   const d=b.dataset;
   if(d.t==='lib')showLib();
+  else if(d.t==='cloud')cloudDialog();
   else if(d.t==='go')activate(d.id);
   else if(d.t==='close')closeTab(d.id);
 });
@@ -2112,11 +2124,14 @@ async function cloudCallback(){
 }
 // --- Medien: data-URLs als eigene Dateien ---
 async function blobToURL(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
+const mediaMemo=new Map();let memoLen=0;   // data-URL -> Dateiname, damit unveränderte Bilder nicht bei jedem Hochladen neu gehasht werden
 async function mediaOut(src){
   if(typeof src!=='string'||!src.startsWith('data:image/'))return src;
+  const known=mediaMemo.get(src);if(known&&cloud.media[known])return'media:'+known;
   const blob=await (await fetch(src)).blob(),h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
   const name=h+(blob.type==='image/png'?'.png':'.jpg');
   if(!cloud.media[name]){await P_().put('media/'+name,blob);cloud.media[name]=1;await store.set('media:'+name,src).catch(()=>{})}
+  if(memoLen+src.length>40e6){mediaMemo.clear();memoLen=0}mediaMemo.set(src,name);memoLen+=src.length;
   return'media:'+name;
 }
 async function mediaIn(ref){
@@ -2124,11 +2139,12 @@ async function mediaIn(ref){
   const name=ref.slice(6);let u=await store.get('media:'+name).catch(()=>null);
   if(!u){const r=await P_().get('media/'+name);if(!r)return null;u=await blobToURL(r.blob.type?r.blob:new Blob([r.blob],{type:name.endsWith('.png')?'image/png':'image/jpeg'}));
     if(!u.startsWith('data:image/'))u='data:'+(name.endsWith('.png')?'image/png':'image/jpeg')+u.slice(u.indexOf(';'));await store.set('media:'+name,u).catch(()=>{});cloud.media[name]=1}
+  if(!mediaMemo.has(u)&&memoLen+u.length<=40e6){mediaMemo.set(u,name);memoLen+=u.length}
   return u;
 }
 async function mapMedia(d,f){for(const p of d.pages||[]){if(p.bg)p.bg.src=await f(p.bg.src);for(const m of p.img||[])m.src=await f(m.src);for(const a of p.app||[])if(a.snap)a.snap=await f(a.snap)}return d}
 async function localBook(id){const o=open.get(id);return o&&!o.book.composite?packBook(o.book):await store.get('book:'+id).catch(()=>null)}
-async function upBook(m){const d=await localBook(m.id);if(!d)return;const c=JSON.parse(JSON.stringify(d));await mapMedia(c,mediaOut);
+async function upBook(m){const d=await localBook(m.id);if(!d)return;const c=store.mode==='mem'&&!open.has(m.id)?JSON.parse(JSON.stringify(d)):d;await mapMedia(c,mediaOut);
   await P_().put('books/'+m.id+'.json',new Blob([JSON.stringify(c)],{type:'application/json'}))}
 async function downBook(id){const r=await P_().get('books/'+id+'.json');if(!r)return null;const d=JSON.parse(await r.blob.text());await mapMedia(d,mediaIn);return d}
 const metaKeys=m=>({id:m.id,title:m.title,cls:m.cls,created:m.created,modified:m.modified,np:m.np});
@@ -2145,9 +2161,11 @@ function cloudSoon(ms=20000){if(!cloud.tok)return;clearTimeout(syncT);syncT=setT
 async function cloudSync(quiet=true){
   if(!cloud.prov||!cloud.tok)return;
   if(syncing)return syncing;
+  if(!navigator.onLine){cloudBadge();return false}
   syncing=(async()=>{for(let k=0;k<3;k++){try{await syncOnce();cloud.err='';return true}catch(e){if(e instanceof CloudConflict)continue;
       cloud.err=e instanceof CloudAuth?'auth':String(e.message||e);if(e instanceof CloudAuth){cloud.wasIn=true;if(!needRenew())toast('Cloud-Anmeldung abgelaufen – in der Bibliothek unter „Cloud“ neu anmelden.',5000)}else if(!quiet)toast('Abgleich fehlgeschlagen: '+cloud.err,5000);console.warn(e);return false}}})()
-    .finally(()=>{syncing=null;clearTimeout(syncT);syncT=setTimeout(()=>cloudSync(),180000);if(libEl.classList.contains('on'))$('lStore').textContent=storeText()});
+    .finally(()=>{syncing=null;clearTimeout(syncT);syncT=setTimeout(()=>cloudSync(),180000);if(libEl.classList.contains('on'))$('lStore').textContent=storeText();cloudBadge()});
+  cloudBadge();
   return syncing;
 }
 async function syncOnce(){
@@ -2213,20 +2231,30 @@ async function cloudInit(){
   const s=await store.get('cloud').catch(()=>null);if(s)Object.assign(cloud,s);
   if(await cloudCallback()){}
   if(cloud.tok)cloud.wasIn=true;
+  cloudBadge();
   if(autoRenew())return;
   if(cloud.prov&&cloud.tok)cloudSync();
 }
+// Ungesicherte Änderungen: noch nicht gespeicherte Stunden, seit dem letzten Abgleich geänderte oder gelöschte Stunden
+function cloudDirty(){const bb=cloud.base&&cloud.base.books;if(!bb)return true;if(bookT.size)return true;
+  for(const m of lib.books)if(bb[m.id]!==m.modified)return true;for(const id in bb)if(!metaOf(id))return true;return false}
+function cloudState(){if(!cloud.prov||!PROV[cloud.prov])return null;if(!cloud.tok)return'err';if(!navigator.onLine)return'off';if(syncing)return'busy';if(cloud.err)return'err';return cloudDirty()?'wait':'ok'}
+function cloudBadge(){const b=$('cloudB');if(!b)return;const s=cloudState();b.hidden=!s;if(!s)return;
+  if(b.dataset.s!==s)b.dataset.s=s;const t=cloudText();if(b.title!==t){b.title=t;b.setAttribute('aria-label',t)}}
 function cloudText(){
   if(!cloud.prov||!PROV[cloud.prov])return'';
   const n=P_().name;if(!cloud.tok)return n+': Anmeldung abgelaufen';
+  if(!navigator.onLine)return n+': offline · gleicht ab, sobald wieder Netz da ist';
+  if(syncing)return n+': gleicht gerade ab …';
   if(cloud.err)return n+': Fehler beim Abgleich';
+  if(cloudDirty())return n+': Änderungen noch nicht hochgeladen';
   return cloud.last?n+' · abgeglichen '+new Date(cloud.last).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):n+' · verbunden';
 }
 async function cloudDialog(){
   const avail=Object.keys(PROV).filter(k=>PROV[k].fake||CLIENT[k]);
   if(cloud.prov&&cloud.tok){
     const r=await ask({title:'Cloud: '+P_().name,text:cloudText()+'. Die App gleicht beim Öffnen und alle paar Minuten ab. Exportierte PDFs landen im Ordner „PDF“.',ok:'Jetzt abgleichen',extra:'Trennen'});
-    if(!r)return;if(r.extra){cloud={prov:null,tok:null,base:null,media:{},rev:null,last:0,err:''};await saveCloud();renderLib();toast('Cloud getrennt. Deine Notizen bleiben auf diesem Gerät.',3500);return}
+    if(!r)return;if(r.extra){cloud={prov:null,tok:null,base:null,media:{},rev:null,last:0,err:''};await saveCloud();renderLib();cloudBadge();toast('Cloud getrennt. Deine Notizen bleiben auf diesem Gerät.',3500);return}
     const ok=await cloudSync(false);if(ok)toast('Abgleich fertig',2000);renderLib();return}
   if(cloud.prov&&!cloud.tok&&avail.includes(cloud.prov)){return cloudLogin(cloud.prov)}
   if(!avail.length){toast('Die Cloud-Anbindung ist noch nicht eingerichtet.',4000);return}
@@ -2263,11 +2291,12 @@ let hintT=setTimeout(hideHint,9000);
 function hideHint(){hint.classList.add('off')}
 function toast(m,ms=2600){hint.textContent=m;hint.classList.remove('off');clearTimeout(hintT);hintT=setTimeout(hideHint,ms)}
 
+addEventListener('online',()=>{cloudBadge();if(cloud.tok)setTimeout(()=>cloudSync(),1500)});addEventListener('offline',cloudBadge);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll();cloudSoon(0)}else if(!autoRenew()&&cloud.tok&&Date.now()-cloud.last>60000)cloudSync()});
 document.addEventListener('fullscreenchange',()=>buttons());document.addEventListener('webkitfullscreenchange',()=>buttons());
 window.addEventListener('pagehide',flushAll);
 
-window.__hn={sync:()=>cloudSync(false),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
+window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Start =====
