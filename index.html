@@ -2062,7 +2062,7 @@ $('impFile').addEventListener('change',async e=>{
 
 // ===== Cloud-Abgleich (OneDrive oder Dropbox): eine Datei pro Stunde, Bilder/PDF-Seiten als eigene Dateien =====
 // Ordner in der Cloud: lib.json (Schuljahre, Klassen, Stundenliste) · books/<id>.json · media/<hash>.jpg|png · PDF/<Klasse>/<Stunde>.pdf
-const CLIENT={onedrive:'',dropbox:''};          // Client-IDs der App-Registrierungen
+const CLIENT={onedrive:'',dropbox:'pi4hihur9ygyt68'};          // Client-IDs der App-Registrierungen
 const REDIR=location.origin+location.pathname;
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
