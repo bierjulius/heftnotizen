@@ -44,7 +44,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .grp.end{border:0;margin:0;padding:0}
 .sw i{width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .sw[aria-pressed=true]{background:none}.sw[aria-pressed=true] i{box-shadow:0 0 0 2px var(--bar),0 0 0 4px var(--acc)}
-.wd i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:var(--ink)}
+.wd i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:var(--ink)}.wd.ers i{background:none;border:1.6px solid var(--ink)}
 .er i{display:block;width:var(--d);height:var(--d);border-radius:50%;border:1.6px solid var(--ink)}
 
 #info{margin-left:auto;padding:0 10px;font-size:13px;color:var(--mut);white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
@@ -123,7 +123,7 @@ body.empty #bar>*{visibility:hidden}
 .timer{position:absolute;left:0;top:0;z-index:4;background:var(--card);border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.25);padding:0 6px 6px;touch-action:none;min-width:236px}
 .timer .th{display:flex;align-items:center;justify-content:space-between;height:34px;padding-left:8px;color:var(--mut);font-size:13px;cursor:grab}
 .timer .th button{width:34px;height:34px;font-size:15px;color:var(--mut)}
-.timer .tv{font-size:54px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1;padding:2px 0 6px;cursor:pointer}
+.timer .tv{display:block;width:3.4em;margin:0 auto;border:0;background:none;color:inherit;font:inherit;font-size:54px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1;padding:2px 0 6px;cursor:text;border-radius:8px;outline:none}.timer .tv:focus{background:var(--sel)}.timer .tv[readonly]{cursor:default}
 .timer.done .tv{color:var(--red);animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.25}}
 .timer .tb{display:flex;gap:2px;justify-content:center}.timer .tb .txt{height:38px;padding:0 10px;background:var(--bar2)}
@@ -248,7 +248,7 @@ const COLORS=['#141414','#1a4fd6','#d42020','#0b8a44'],WIDTHS=[2,3,5];
 const MK={c:'#ffcf1a',w:16,a:.4};
 const MCOLORS=['#ffcf1a','#7ee26b','#ff8ac2','#6fc3ff'],MWIDTHS=[10,16,26];let mcol=0,mwid=1;
 const MPALETTE=['#ffcf1a','#ffe066','#ffa94d','#ff8787','#ff8ac2','#e599f7','#b197fc','#6fc3ff','#66d9e8','#63e6be','#7ee26b','#c0eb75','#d8f5a2','#ffd8a8','#ced4da','#adb5bd'];
-const isM=()=>tool==='marker',CA=()=>isM()?MCOLORS:COLORS,WA=()=>isM()?MWIDTHS:WIDTHS;
+const isM=()=>tool==='marker',isE=()=>tool==='eraser',CA=()=>isM()?MCOLORS:COLORS,WA=()=>isM()?MWIDTHS:isE()?ERASE:WIDTHS;
 const ERASE=[6,12,22];
 const HOLD=500,TOL=3,OLDKEY='heftnotizen-web-v1';
 const GRID='#a6b3c5',RANDC='#e07b7b';
@@ -1034,13 +1034,20 @@ function addTimer(){
   if(!T)return;
   const el=document.createElement('div');el.className='timer';
   el.innerHTML=`<div class="th" data-tm="drag"><span>⠿ <b>Timer</b></span><button data-tm="close" aria-label="Timer schließen">✕</button></div>
-  <div class="tv" data-tm="toggle">05:00</div>
+  <input class="tv" value="05:00" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Zeit (mm:ss) – antippen zum Eingeben">
   <div class="tb"><button class="txt" data-tm="minus">−1</button><button class="txt" data-tm="toggle">Start</button><button class="txt" data-tm="plus">+1</button><button class="txt" data-tm="reset">↺</button><button class="txt" data-tm="mode">Stoppuhr</button></div>`;
   stage.appendChild(el);
   const c=toC(Math.max(10,W-300),40);
   const t={el,book:B.id,x:c.x,y:c.y,mode:'down',set:300,start:0,acc:0,run:false,done:false};
   timers.push(t);
   onTap(el,b=>timerAct(t,b.dataset.tm),'[data-tm]');
+  const inp=el.querySelector('.tv');
+  inp.addEventListener('focus',()=>{if(inp.readOnly)return;t.edit=true;inp.placeholder=inp.value;inp.value=''});
+  const commit=()=>{if(!t.edit)return;t.edit=false;const v=inp.value.trim().replace(/[.,]/g,':');let sec=null;
+    if(/^\d{1,3}:\d{1,2}$/.test(v)){const [m,x]=v.split(':').map(Number);sec=m*60+x}
+    else if(/^\d+$/.test(v))sec=v.length<=2?+v*60:Math.floor(+v/100)*60+(+v%100);
+    if(sec>0&&sec<=999*60){t.set=sec;t.acc=0;t.done=false}tickTimers()};
+  inp.addEventListener('blur',commit);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}else if(e.key==='Escape'){t.edit=false;inp.blur();tickTimers()}});
   // Verschieben am Griff (Finger, Stift, Maus)
   el.querySelector('.th').addEventListener('pointerdown',e=>{
     if(e.target.closest('button'))return;e.preventDefault();e.stopPropagation();
@@ -1070,7 +1077,7 @@ function tickTimers(){
     const e=tElapsed(t);let txt;
     if(t.mode==='down'){const left=t.set*1000-e;if(left<=0&&t.run){t.run=false;t.acc=t.set*1000;t.done=true;beep()}txt=fmtT(t.set*1000-tElapsed(t))}
     else txt=fmtT(Math.floor(e/1000)*1000);
-    t.el.querySelector('.tv').textContent=txt;
+    {const iv=t.el.querySelector('.tv');iv.readOnly=t.mode!=='down'||t.run;if(!t.edit)iv.value=txt}
     t.el.querySelector('.th b').textContent=t.mode==='down'?'Timer':'Stoppuhr';
     t.el.querySelector('.tb [data-tm=toggle]').textContent=t.run?'Pause':t.done?'Neu':'Start';
     t.el.querySelector('[data-tm=mode]').textContent=t.mode==='down'?'Stoppuhr':'Timer';
@@ -1697,11 +1704,10 @@ function openPop(kind,anchor,slot){
     pop.innerHTML='<h4>'+(isM()?'Markerfarbe':'Farbe')+' für Platz '+(+slot+1)+'</h4><div class="pal">'+PAL.map(c=>`<button data-pc="${c}" aria-label="${c}" aria-pressed="${c.toLowerCase()===cur.toLowerCase()}" style="--c:${c}"><i></i></button>`).join('')+'</div><div class="row"><span class="lab">Eigene:</span><input type="color" value="'+(/^#[0-9a-f]{6}$/i.test(cur)?cur:'#141414')+'"></div>';
     pop.querySelector('input[type=color]').addEventListener('input',e=>setColor(slot,e.target.value));}
   else if(kind==='width'){
-    pop.innerHTML='<h4>'+(isM()?'Markerstärke':'Stärke')+' für Platz '+(+slot+1)+'</h4><canvas class="prev" width="440" height="72"></canvas><div class="row"><input type="range" min="'+(isM()?4:.8)+'" max="'+(isM()?40:16)+'" step="'+(isM()?.5:.2)+'" value="'+WA()[slot]+'"><span class="lab"></span></div>';
+    pop.innerHTML='<h4>'+(isM()?'Markerstärke':isE()?'Radierergröße':'Stärke')+' für Platz '+(+slot+1)+'</h4><canvas class="prev" width="440" height="72"></canvas><div class="row"><input type="range" min="'+(isM()?4:isE()?3:.8)+'" max="'+(isM()?40:isE()?60:16)+'" step="'+(isM()?.5:isE()?1:.2)+'" value="'+WA()[slot]+'"><span class="lab"></span></div>';
     const r=pop.querySelector('input');r.addEventListener('input',()=>{setWidth(slot,+r.value);widthPrev()});widthPrev();}
   else if(kind==='eraser'){
-    pop.innerHTML='<h4>Radierer</h4><div class="row"><button class="txt" data-emode="stroke" aria-pressed="'+(emode==='stroke')+'">Strich</button><button class="txt" data-emode="precise" aria-pressed="'+(emode==='precise')+'">Präzise</button></div><div class="row">'+
-      [8,14,22].map((d,i)=>`<button class="er" data-esize="${i}" aria-label="Größe ${i+1}" aria-pressed="${esize===i}" style="--d:${d}px"><i></i></button>`).join('')+'</div>';}
+    pop.innerHTML='<h4>Radierer</h4><div class="row"><button class="txt" data-emode="stroke" aria-pressed="'+(emode==='stroke')+'">Strich</button><button class="txt" data-emode="precise" aria-pressed="'+(emode==='precise')+'">Präzise</button></div><p style="margin:8px 4px 0;font-size:12px;color:var(--mut)">Größe: rechts in der Leiste, lang drücken zum Anpassen</p>';}
   else if(kind==='xf'){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
@@ -1713,16 +1719,17 @@ function openPop(kind,anchor,slot){
 }
 function closePop(){pop.classList.remove('on');popKind=null}
 function widthPrev(){const slot=+pop.dataset.slot,c=pop.querySelector('canvas.prev');if(!c)return;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+  if(isE()){const r=Math.min(34,ERASE[slot]);g.beginPath();g.arc(220,36,r,0,Math.PI*2);g.lineWidth=2;g.strokeStyle='#666';g.stroke();pop.querySelector('.lab').textContent='Ø '+Math.round(ERASE[slot]*2)+' px';return}
   const z=fitZ()||1.4;g.lineCap='round';g.globalAlpha=isM()?MK.a:1;g.strokeStyle=isM()?MCOLORS[mcol]:COLORS[col]||'#141414';g.lineWidth=Math.min(66,WA()[slot]*z*2);g.beginPath();g.moveTo(30,36);g.bezierCurveTo(150,-10,280,90,410,36);g.stroke();
   pop.querySelector('.lab').textContent=(WA()[slot]/MM).toFixed(2).replace('.',',')+' mm'}
 function setColor(slot,c){if(isM()){MCOLORS[slot]=c;mcol=+slot}else{COLORS[slot]=c;col=+slot;tool='pen'}styleSlots();savePal();buttons();for(const b of pop.querySelectorAll('[data-pc]'))b.setAttribute('aria-pressed',b.dataset.pc===c)}
-function setWidth(slot,w){if(isM()){MWIDTHS[slot]=w;mwid=+slot}else{WIDTHS[slot]=w;wid=+slot;tool='pen'}styleSlots();savePal();buttons()}
+function setWidth(slot,w){if(isM()){MWIDTHS[slot]=w;mwid=+slot}else if(isE()){ERASE[slot]=w;esize=+slot}else{WIDTHS[slot]=w;wid=+slot;tool='pen'}styleSlots();savePal();buttons()}
 function styleSlots(){
   const C=CA(),Wd=WA(),mk=isM();
   bar.querySelectorAll('[data-col]').forEach(b=>{b.style.setProperty('--c',C[+b.dataset.col]);b.title=b.ariaLabel='Farbe '+(+b.dataset.col+1)+' (lang drücken zum Ändern)'});
-  bar.querySelectorAll('[data-wid]').forEach(b=>{b.style.setProperty('--d',Math.max(3,Math.min(22,mk?3+Wd[+b.dataset.wid]*.62:2+Wd[+b.dataset.wid]*1.6))+'px');b.title='Stärke '+(+b.dataset.wid+1)+' (lang drücken zum Ändern)'});
+  bar.querySelectorAll('[data-wid]').forEach(b=>{b.style.setProperty('--d',Math.max(3,Math.min(22,isE()?3+Wd[+b.dataset.wid]*.75:mk?3+Wd[+b.dataset.wid]*.62:2+Wd[+b.dataset.wid]*1.6))+'px');b.classList.toggle('ers',isE());b.title='Stärke '+(+b.dataset.wid+1)+' (lang drücken zum Ändern)'});
 }
-function savePal(){lib.pal={c:COLORS.slice(),w:WIDTHS.slice(),mc:MCOLORS.slice(),mw:MWIDTHS.slice()};saveLib()}
+function savePal(){lib.pal={c:COLORS.slice(),w:WIDTHS.slice(),mc:MCOLORS.slice(),mw:MWIDTHS.slice(),e:ERASE.slice()};saveLib()}
 onTap(pop,b=>{
   const d=b.dataset;
   if(d.pc){setColor(+pop.dataset.slot,d.pc);closePop();return}
@@ -1737,7 +1744,7 @@ let lpT=0,lpFired=false,lpPos=null;
 bar.addEventListener('pointerdown',e=>{
   const b=e.target.closest('[data-col],[data-wid],[data-tool=eraser]');clearTimeout(lpT);lpFired=false;if(!b)return;lpPos={x:e.clientX,y:e.clientY};
   lpT=setTimeout(()=>{lpFired=true;const d=b.dataset;
-    if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}openPop('color',b,d.col)}else if(d.wid){if(isM())mwid=+d.wid;else{wid=+d.wid;tool='pen'}openPop('width',b,d.wid)}else{tool='eraser';openPop('eraser',b)}
+    if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}openPop('color',b,d.col)}else if(d.wid){if(isM())mwid=+d.wid;else if(isE())esize=+d.wid;else{wid=+d.wid;tool='pen'}openPop('width',b,d.wid)}else{tool='eraser';openPop('eraser',b)}
     buttons()},450);
 });
 bar.addEventListener('pointermove',e=>{if(lpPos&&Math.hypot(e.clientX-lpPos.x,e.clientY-lpPos.y)>12)clearTimeout(lpT)});
@@ -1748,7 +1755,7 @@ onTap(bar,b=>{
   const d=b.dataset;
   if(d.tool){tool=d.tool;if(tool!=='lasso'&&sel){sel=null;draw(4)}}
   else if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}sel=null;draw(4)}
-  else if(d.wid){if(isM())mwid=+d.wid;else{wid=+d.wid;tool='pen'}sel=null;draw(4)}
+  else if(d.wid){if(isM())mwid=+d.wid;else if(isE())esize=+d.wid;else{wid=+d.wid;tool='pen'}sel=null;draw(4)}
   else if(d.emode)emode=d.emode;
   else if(d.esize)esize=+d.esize;
   else if(d.act&&B)acts[d.act]();
@@ -1768,8 +1775,8 @@ function buttons(){
   const on=(s,f)=>{for(const b of bar.querySelectorAll(s))b.setAttribute('aria-pressed',f(b.dataset))};
   on('[data-tool]',d=>d.tool===tool);
   on('[data-col]',d=>tool==='pen'&&+d.col===col||tool==='marker'&&+d.col===mcol);
-  on('[data-wid]',d=>tool==='pen'&&+d.wid===wid||tool==='marker'&&+d.wid===mwid);
-  if(bar.dataset.pm!==String(isM())){bar.dataset.pm=String(isM());styleSlots()}
+  on('[data-wid]',d=>tool==='pen'&&+d.wid===wid||tool==='marker'&&+d.wid===mwid||tool==='eraser'&&+d.wid===esize);
+  {const k=isM()?'m':isE()?'e':'p';if(bar.dataset.pm!==k){bar.dataset.pm=k;styleSlots()}}
   on('[data-act=fs]',()=>!!(document.fullscreenElement||document.webkitFullscreenElement));
   on('[data-act=panel]',()=>pagesEl.classList.contains('on'));
   on('[data-act=math]',()=>!!(T&&(T.geo||T.cmp)));
@@ -2268,7 +2275,7 @@ if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===windo
   await store.init();
   await loadLib();
   try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted();if(!persisted)persisted=await navigator.storage.persist()}}catch(_){}
-  if(lib.pal){lib.pal.c&&lib.pal.c.forEach((c,i)=>{if(i<4&&typeof c==='string')COLORS[i]=c});lib.pal.w&&lib.pal.w.forEach((w,i)=>{if(i<3&&+w>0)WIDTHS[i]=+w});lib.pal.mc&&lib.pal.mc.forEach((c,i)=>{if(i<4&&typeof c==='string')MCOLORS[i]=c});lib.pal.mw&&lib.pal.mw.forEach((w,i)=>{if(i<3&&+w>0)MWIDTHS[i]=+w})}
+  if(lib.pal){lib.pal.c&&lib.pal.c.forEach((c,i)=>{if(i<4&&typeof c==='string')COLORS[i]=c});lib.pal.w&&lib.pal.w.forEach((w,i)=>{if(i<3&&+w>0)WIDTHS[i]=+w});lib.pal.mc&&lib.pal.mc.forEach((c,i)=>{if(i<4&&typeof c==='string')MCOLORS[i]=c});lib.pal.mw&&lib.pal.mw.forEach((w,i)=>{if(i<3&&+w>0)MWIDTHS[i]=+w});lib.pal.e&&lib.pal.e.forEach((w,i)=>{if(i<3&&+w>0)ERASE[i]=+w})}
   styleSlots();
   if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){const f=bar.querySelector('[data-act=fs]');if(f)f.hidden=true}
   lib.tabs=lib.tabs.filter(id=>metaOf(id)||isClassDoc(id));
