@@ -75,12 +75,11 @@ body.empty #bar>*{visibility:hidden}
     <button data-act="redo" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   </div>
   <div class="grp">
-    <button data-act="math" aria-label="Mathe-Werkzeuge" title="Mathe-Werkzeuge: Geodreieck, Zirkel, Koordinatensystem, Graph"><svg viewBox="0 0 24 24"><path d="M2 18h20L12 6z"/><path d="M8.5 18a3.5 3.5 0 017 0"/><path d="M18 3v5M15.5 5.5h5"/></svg></button>
+    <button data-act="math" aria-label="Werkzeuge" title="Werkzeuge: Geodreieck, Zirkel, Koordinatensystem, Graph, Uhr"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.1L3.5 17.2a1.8 1.8 0 002.5 2.5l5.8-5.8a4 4 0 005.1-5.4l-2.6 2.6-2.3-.4-.4-2.3z"/></svg></button>
     <button data-act="image" aria-label="Bild einfügen" title="Bild oder Foto einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
     <button data-act="applet" aria-label="Applet einfügen" title="HTML-Applet oder GeoGebra einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M9.5 12l-2.5 2.5 2.5 2.5M14.5 12l2.5 2.5-2.5 2.5"/></svg></button>
     <button data-act="pdfin" aria-label="PDF importieren" title="PDF importieren"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 9v7M9 13l3 3 3-3"/></svg></button>
     <button data-act="pdfout" aria-label="Als PDF exportieren" title="Stunde als PDF exportieren"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 17v-7M9 13l3-3 3 3"/></svg></button>
-    <button data-act="timer" aria-label="Timer" title="Timer / Stoppuhr auf die Seite legen"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/></svg></button>
   </div>
   <div class="grp end">
     <button data-act="fit" aria-label="Volle Heftbreite" title="Volle Heftbreite"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/></svg></button>
@@ -104,7 +103,8 @@ body.empty #bar>*{visibility:hidden}
 .app iframe{display:block;border:0;background:#fff;transform-origin:0 0}
 .app .ah .af{padding:0 8px;background:rgba(255,255,255,.14)}
 .app.max{position:fixed;inset:0;transform:none!important;width:auto!important;z-index:25;border-radius:0;display:flex;flex-direction:column}
-.app.max .ah{border-radius:0;height:40px}.app.max .ah button{height:36px}
+.app.max .ah{border-radius:0;height:calc(44px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+.app .axf{display:none}.app.max .axf{display:flex;width:auto;white-space:nowrap;position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;height:48px;padding:0 18px;border-radius:24px;background:rgba(20,24,32,.82);color:#fff;font-size:15px;font-weight:600;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(0,0,0,.3)}.app.max .ah button{height:36px}
 .app.max .box{flex:1;width:auto!important;height:auto!important}
 .app.max iframe{width:100%!important;height:100%!important;transform:none!important}
 .app.max .rs,.app.max .am{display:none}
@@ -129,6 +129,8 @@ body.empty #bar>*{visibility:hidden}
 .timer .tb{display:flex;gap:2px;justify-content:center}.timer .tb .txt{height:38px;padding:0 10px;background:var(--bar2)}
 #pages{position:absolute;top:0;right:0;bottom:0;width:212px;background:var(--bar);border-left:1px solid var(--line);overflow-y:auto;padding:10px 12px 30px;transform:translateX(100%);transition:transform .2s;z-index:6;touch-action:pan-y}
 #pages.on{transform:none}
+#pages .nl{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:52px;margin:0 0 10px;padding:6px 10px;border-radius:10px;background:var(--bar2);text-align:left;justify-content:start;font-size:13px;font-weight:600}
+#pages .nl:last-child{margin:12px 0 0}#pages .nl svg{flex:none}#pages .nl span{display:flex;flex-direction:column;min-width:0;overflow:hidden}#pages .nl small{font-weight:500;color:var(--mut);font-size:11px}
 #pages h2{font-size:14px;margin:2px 2px 10px;color:var(--mut);font-weight:600}
 .pg{margin-bottom:14px}
 .pg canvas{position:static!important;display:block;width:100%;border-radius:3px;box-shadow:0 0 0 1px var(--line);cursor:pointer;background:#fff}
@@ -192,6 +194,8 @@ body.empty #bar>*{visibility:hidden}
 #pop .pal button[aria-pressed=true] i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--acc)}
 #pop .row{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:6px}
 #pop .row .txt{background:var(--bar2);height:40px}
+#pop .row .txt[aria-pressed=true]{background:var(--sel);color:var(--acc);font-weight:700;box-shadow:inset 0 0 0 2px var(--acc)}
+#bar button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #pop input[type=range]{width:220px;height:36px}
 #pop input[type=color]{width:44px;height:36px;border:0;padding:0;background:none}
 #pop .prev{display:block;width:100%;height:36px}
@@ -242,6 +246,9 @@ body.empty #bar>*{visibility:hidden}
 const MM=4,PW=210*MM,PH=297*MM,K=5*MM,COLS=40,ROWS=56,RAND=36,GAP=40;
 const COLORS=['#141414','#1a4fd6','#d42020','#0b8a44'],WIDTHS=[2,3,5];
 const MK={c:'#ffcf1a',w:16,a:.4};
+const MCOLORS=['#ffcf1a','#7ee26b','#ff8ac2','#6fc3ff'],MWIDTHS=[10,16,26];let mcol=0,mwid=1;
+const MPALETTE=['#ffcf1a','#ffe066','#ffa94d','#ff8787','#ff8ac2','#e599f7','#b197fc','#6fc3ff','#66d9e8','#63e6be','#7ee26b','#c0eb75','#d8f5a2','#ffd8a8','#ced4da','#adb5bd'];
+const isM=()=>tool==='marker',CA=()=>isM()?MCOLORS:COLORS,WA=()=>isM()?MWIDTHS:WIDTHS;
 const ERASE=[6,12,22];
 const HOLD=500,TOL=3,OLDKEY='heftnotizen-web-v1';
 const GRID='#a6b3c5',RANDC='#e07b7b';
@@ -300,6 +307,8 @@ const classOf=cid=>{for(const y of lib.years)for(const c of y.classes)if(c.id===
 const metaOf=id=>lib.books.find(b=>b.id===id);
 
 function cleanSh(h){if(!h||typeof h!=='object')return null;
+  if(h.k==='spl'&&Array.isArray(h.v)&&h.v.length>=6&&h.v.length<=40&&h.v.length%2===0&&h.v.every(n=>Number.isFinite(+n)))return{k:'spl',v:h.v.map(n=>Math.round(+n*10)/10)};
+  if(h.k==='line'&&Array.isArray(h.v)&&h.v.length===4&&h.v.every(n=>Number.isFinite(+n)))return{k:'line',v:h.v.map(n=>Math.round(+n*10)/10)};
   if(h.k==='poly'&&Array.isArray(h.v)&&h.v.length>=6&&h.v.length%2===0&&h.v.every(n=>Number.isFinite(+n)))return{k:'poly',v:h.v.map(n=>Math.round(+n*10)/10)};
   if(h.k==='ell'&&[h.cx,h.cy,h.rx,h.ry].every(n=>Number.isFinite(+n)))return{k:'ell',cx:+h.cx,cy:+h.cy,rx:Math.abs(+h.rx),ry:Math.abs(+h.ry)};
   return null}
@@ -585,7 +594,7 @@ function xfStroke(it,F){const t0=pageTop(it.pi),s=it.s,p=s.p.slice();
   let a=1e9,b=-1e9;for(let i=1;i<p.length;i+=3){a=Math.min(a,p[i]);b=Math.max(b,p[i])}
   const j=pageAt((a+b)/2),t=pageTop(j);for(let i=1;i<p.length;i+=3)p[i]-=t;
   let sh=null;const h=s.sh;
-  if(h&&h.k==='poly'){const v=h.v.slice();for(let i=0;i<v.length;i+=2){const q=F(v[i],v[i+1]+t0);v[i]=q[0];v[i+1]=q[1]-t}sh={k:'poly',v}}
+  if(h&&(h.k==='poly'||h.k==='line'||h.k==='spl')){const v=h.v.slice();for(let i=0;i<v.length;i+=2){const q=F(v[i],v[i+1]+t0);v[i]=q[0];v[i+1]=q[1]-t}sh={k:h.k,v}}
   else if(h&&h.k==='ell'&&Math.abs(h.rx-h.ry)<.5){const q=F(h.cx,h.cy+t0);sh={...h,cx:q[0],cy:q[1]-t}}
   return{pi:j,s:bbox({t:s.t,c:s.c,w:s.w,...(sh?{sh}:{}),p})}}
 function applyXf(A){const F=xfMap(A);if(!F||!sel||sel.img){draw(4);return}
@@ -681,7 +690,7 @@ function editSel(f){
 function moved(it,dx,dy){
   const top=pageTop(it.pi),s=it.s,cy=(s.b[1]+s.b[3])/2+top+dy,j=pageAt(cy),off=top-pageTop(j);
   const cs=s.cs&&{...s.cs,ox:s.cs.ox+dx,oy:s.cs.oy+dy+off};
-  const sh=s.sh&&(s.sh.k==='ell'?{...s.sh,cx:s.sh.cx+dx,cy:s.sh.cy+dy+off}:{k:'poly',v:s.sh.v.map((v,i)=>i%2?v+dy+off:v+dx)});
+  const sh=s.sh&&(s.sh.k==='ell'?{...s.sh,cx:s.sh.cx+dx,cy:s.sh.cy+dy+off}:{k:s.sh.k,v:s.sh.v.map((v,i)=>i%2?v+dy+off:v+dx)});
   const gr=s.gr&&{...s.gr,cs:{...s.gr.cs,ox:s.gr.cs.ox+dx,oy:s.gr.cs.oy+dy+off}};
   return{pi:j,s:bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),...(cs?{cs}:{}),...(sh?{sh}:{}),...(gr?{gr}:{}),p:s.p.map((v,i)=>i%3===0?v+dx:i%3===1?v+dy+off:v)})};
 }
@@ -947,8 +956,23 @@ function recognize(p){
 
 // ===== Erkannte Formen: mit dem Finger antippen, Punkte ziehen, leichtes Einrasten =====
 let shSel=null;
+// Glatte Kurve (Catmull-Rom) durch Kontrollpunkte
+function crPts(v){const P=[];for(let i=0;i<v.length;i+=2)P.push([v[i],v[i+1]]);const n=P.length,r=[];
+  for(let i=0;i<n-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(n-1,i+2)],L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),m=Math.max(4,Math.ceil(L/1.5));
+    for(let k=i?1:0;k<=m;k++){const t=k/m,t2=t*t,t3=t2*t;
+      r.push(.5*(2*p1[0]+(-p0[0]+p2[0])*t+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),
+             .5*(2*p1[1]+(-p0[1]+p2[1])*t+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3),.5)}}
+  return r}
+function fitSpline(p){   // deutlich gekrümmte, offene Kurve -> Spline, sonst null
+  const P=[];for(let i=0;i<p.length;i+=3)P.push([p[i],p[i+1]]);if(P.length<6)return null;
+  const a=P[0],b=P[P.length-1],ch=Math.hypot(b[0]-a[0],b[1]-a[1]);let md=0;
+  for(const q of P)md=Math.max(md,segD(q[0],q[1],{x:a[0],y:a[1]},{x:b[0],y:b[1]}));
+  const L=plen(p);if(L<15*MM||md<4*MM||md<.1*Math.max(ch,L*.5))return null;
+  let eps=.03*L,V=rdp(P,eps);while(V.length>6){eps*=1.4;V=rdp(P,eps)}
+  if(V.length<3){const m=P[Math.floor(P.length/2)];V=[a,m,b]}
+  const v=V.flat();return{p:crPts(v),sh:{k:'spl',v}}}
 const SNAP=3*MM;
-const shPts=h=>h.k==='ell'?ellPts(h.cx,h.cy,h.rx,h.ry):polyPts(h.v.reduce((r,v,i)=>(i%2?r[r.length-1].push(v):r.push([v]),r),[]));
+const shPts=h=>h.k==='spl'?crPts(h.v):h.k==='line'?line({x:h.v[0],y:h.v[1]},{x:h.v[2],y:h.v[3]},.5):h.k==='ell'?ellPts(h.cx,h.cy,h.rx,h.ry):polyPts(h.v.reduce((r,v,i)=>(i%2?r[r.length-1].push(v):r.push([v]),r),[]));
 const shHandles=h=>h.k==='ell'?[[h.cx+h.rx,h.cy],[h.cx,h.cy+h.ry],[h.cx-h.rx,h.cy],[h.cx,h.cy-h.ry]]:h.v.reduce((r,v,i)=>(i%2?r[r.length-1].push(v):r.push([v]),r),[]);
 function snapPts(pi,skip){const r=[];for(const s of B.pages[pi].s){if(!s.sh||s===skip)continue;
   if(s.sh.k==='ell')r.push([s.sh.cx,s.sh.cy]);r.push(...shHandles(s.sh))}return r}
@@ -960,7 +984,7 @@ function lineHit(s,x,y){const R=16/view.z,p=s.p;for(let i=3;i<p.length;i+=3)if(s
 function shHit(s,x,y){const R=16/view.z,p=s.p;
   for(let i=3;i<p.length;i+=3)if(segD(x,y,{x:p[i-3],y:p[i-2]},{x:p[i],y:p[i+1]})<R+s.w/2)return true;
   const h=s.sh;if(h.k==='ell')return h.rx>0&&h.ry>0&&((x-h.cx)/h.rx)**2+((y-h.cy)/h.ry)**2<1;
-  return inPoly(x,y,h.v)}
+  return h.k==='poly'&&inPoly(x,y,h.v)}
 function shapeTap(c){const pi=pageAt(c.y),pg=B&&B.pages[pi];shSel=null;
   if(pg){const y=c.y-pageTop(pi);for(let i=pg.s.length-1;i>=0;i--){const s=pg.s[i];
     if(s.gr&&lineHit(s,c.x,y)){openGraphPanel(pi,s.gr,s.c,s.w);break}
@@ -969,8 +993,9 @@ function shapeTap(c){const pi=pageAt(c.y),pg=B&&B.pages[pi];shSel=null;
 function shHandleAt(c){if(!shSel)return -1;const t=pageTop(shSel.pi),H=shHandles(shSel.s.sh);let bi=-1,bd=24/view.z;
   H.forEach(([x,y],i)=>{const d=Math.hypot(x-c.x,y+t-c.y);if(d<bd){bd=d;bi=i}});return bi}
 function shDrag(c){const {pi,s}=shSel,h=s.sh,x=c.x,y=c.y-pageTop(pi);
-  if(h.k==='ell'){const m=2*MM;act.tmp=act.h%2?{...h,ry:Math.max(m,Math.abs(y-h.cy))}:{...h,rx:Math.max(m,Math.abs(x-h.cx))};return}
-  const q=snapTo(x,y,snapPts(pi,s)),v=h.v.slice();v[act.h*2]=q[0];v[act.h*2+1]=q[1];act.tmp={k:'poly',v}}
+  if(h.k==='ell'){const m=2*MM;let rx=h.rx,ry=h.ry;if(act.h%2)ry=Math.max(m,Math.abs(y-h.cy));else rx=Math.max(m,Math.abs(x-h.cx));
+    if(Math.abs(rx-ry)<Math.max(2*MM,.06*Math.max(rx,ry))){if(act.h%2)ry=rx;else rx=ry}act.tmp={...h,rx,ry};return}
+  const q=snapTo(x,y,snapPts(pi,s)),v=h.v.slice();v[act.h*2]=q[0];v[act.h*2+1]=q[1];act.tmp={k:h.k,v}}
 function shCommit(a){if(!a.tmp||!shSel){draw(4);return}const {pi,s}=shSel,pg=B.pages[pi];
   const n=bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),sh:a.tmp,p:shPts(a.tmp)});
   pushUndo();pg.s=pg.s.map(q=>q===s?n:q);shSel={pi,s:n};changed()}
@@ -979,6 +1004,7 @@ function drawShSel(x){
   const t=pageTop(shSel.pi);setT(x,t);let h=shSel.s.sh;
   if(act&&act.k==='shape'&&act.tmp){h=act.tmp;ink(x,shSel.s,centerPath(shPts(h)))}
   x.setLineDash([6/view.z,5/view.z]);x.lineWidth=1.2/view.z;x.strokeStyle='#1f5fe0';
+  if(h.k==='spl'){x.beginPath();x.moveTo(h.v[0],h.v[1]);for(let i=2;i<h.v.length;i+=2)x.lineTo(h.v[i],h.v[i+1]);x.stroke()}
   if(h.k==='ell'){x.beginPath();x.moveTo(h.cx-h.rx,h.cy);x.lineTo(h.cx+h.rx,h.cy);x.moveTo(h.cx,h.cy-h.ry);x.lineTo(h.cx,h.cy+h.ry);x.stroke()}
   x.setLineDash([]);
   for(const [hx,hy] of shHandles(h)){x.beginPath();x.arc(hx,hy,9/view.z,0,Math.PI*2);x.fillStyle='rgba(31,95,224,.85)';x.fill();x.lineWidth=2/view.z;x.strokeStyle='#fff';x.stroke()}
@@ -1294,10 +1320,15 @@ const appsEl=document.createElement('div');appsEl.id='apps';cv[0].after(appsEl);
 const appDom=new Map();   // id -> {el, frame, a, mode}
 const htmlPick=document.createElement('input');htmlPick.type='file';htmlPick.accept='.html,.htm,text/html';htmlPick.hidden=true;document.body.appendChild(htmlPick);
 let htmlPickCb=null;htmlPick.addEventListener('change',async()=>{const f=htmlPick.files[0];htmlPick.value='';if(f&&htmlPickCb)htmlPickCb(f)});
+function ytEmbed(u){try{const x=new URL(u),h=x.hostname.replace(/^www\.|^m\./,'');let id=null;
+  if(h==='youtu.be')id=x.pathname.slice(1);else if(h==='youtube.com'||h==='youtube-nocookie.com'){if(x.pathname==='/watch')id=x.searchParams.get('v');else{const m=x.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{6,})/);if(m)id=m[1]}}
+  if(!id||!/^[\w-]{6,}$/.test(id))return null;const t=parseInt(x.searchParams.get('t')||x.searchParams.get('start')||'',10);
+  return'https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1&rel=0'+(t>0?'&start='+t:'')}catch(_){return null}}
 function normUrl(u){
   u=u.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;
   let m=u.match(/geogebra\.org\/(?:m|material\/show\/id|material\/iframe\/id|classic|calculator|graphing|geometry)\/([A-Za-z0-9]{5,})/);
   if(m)return{kind:'ggb',src:m[1],name:'GeoGebra '+m[1]};
+  const y=ytEmbed(u);if(y)return{src:y,name:'YouTube'};
   try{const x=new URL(u);if(x.protocol!=='https:'&&x.protocol!=='http:')return null;return{src:x.href,name:x.hostname}}catch(_){return null}
 }
 async function insertApplet(){
@@ -1339,7 +1370,7 @@ function frameFor(f,a){
   const gid=a.kind==='ggb'?a.src:oldGgb(a);
   if(gid){f.sandbox='allow-scripts allow-same-origin allow-popups allow-forms';f.srcdoc=ggbDoc(gid);return}
   if(a.kind==='html'){f.sandbox='allow-scripts allow-forms allow-modals allow-popups';f.srcdoc=withSnap(a.src);return}
-  f.sandbox='allow-scripts allow-same-origin allow-forms allow-popups allow-modals';f.src=a.src;
+  f.sandbox='allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-presentation';f.src=ytEmbed(a.src)||a.src;
 }
 const canSnap=a=>a.kind==='html'||a.kind==='ggb'||!!oldGgb(a);
 const snapWait=new Map();
@@ -1388,6 +1419,9 @@ function makeApp(a){
   const box=el.querySelector('.box');box.appendChild(f);
   const d={el,frame:f,box,a,src:a.src,mode:'use',drag:null};
   const mb=el.querySelector('.am');
+  const xf=document.createElement('button');xf.className='axf';xf.type='button';xf.textContent='✕ Vollbild beenden';el.appendChild(xf);
+  const unmax=()=>{el.classList.remove('max');el.querySelector('.af').textContent='Vollbild';appsEl.classList.toggle('hasmax',!!appsEl.querySelector('.app.max'))};
+  xf.addEventListener('pointerup',e=>{e.preventDefault();unmax()});xf.addEventListener('click',unmax);
   onTap(el.querySelector('.ah'),b=>{
     if(b.classList.contains('am')){d.mode=d.mode==='use'?'write':'use';el.classList.toggle('write',d.mode==='write');mb.textContent=d.mode==='write'?'Bedienen':'Schreiben';mb.setAttribute('aria-pressed',d.mode==='write')}
     else if(b.classList.contains('ax'))replaceApp(d.pi,d.a,null);
@@ -1459,7 +1493,7 @@ stage.addEventListener('pointerdown',e=>{
   if(tool==='eraser'){act={k:'erase',id:e.pointerId,last:c,cur:c,ch:false};erase(c,c);draw(4);return}
   const pi=pageAt(c.y),top=pageTop(pi),lc={x:c.x,y:c.y-top};
   const m=tool==='marker';
-  const s={t:m?'m':'p',c:m?MK.c:COLORS[col],w:m?MK.w:WIDTHS[wid],p:[lc.x,lc.y,prOf(e)]};
+  const s={t:m?'m':'p',c:m?MCOLORS[mcol]:COLORS[col],w:m?MWIDTHS[mwid]:WIDTHS[wid],p:[lc.x,lc.y,prOf(e)]};
   act={k:'draw',id:e.pointerId,pi,top,s,p0:lc,sm:lc,raw:lc,rpr:prOf(e),a0:p,anc:p,straight:false,end:lc,pred:[],timer:0};
   arm();draw(4);
 });
@@ -1512,7 +1546,8 @@ function hold(){
   if(!act||act.k!=='draw'||act.straight||act.shape)return;
   if(plen(act.s.p)*view.z<12)return;
   if(act.s.t!=='m'){const sh=recognize(act.s.p.concat([act.raw.x,act.raw.y,act.rpr]));if(sh){act.shape=snapShape(sh,act.pi);draw(4);return}
-    const p=act.s.p;if(Math.hypot(act.raw.x-p[0],act.raw.y-p[1])*view.z<12)return}
+    const p=act.s.p;if(Math.hypot(act.raw.x-p[0],act.raw.y-p[1])*view.z<12)return
+    const sp=fitSpline(p.concat([act.raw.x,act.raw.y,act.rpr]));if(sp){act.shape=sp;draw(4);return}}
   act.straight=true;act.end=act.raw;draw(4);
 }
 
@@ -1548,7 +1583,8 @@ function finish(){
   clearTimeout(a.timer);
   const s=a.s;
   if(a.shape){s.p=a.shape.p;s.sh=a.shape.sh}
-  else if(a.straight)s.p=line(a.p0,a.end,.5);
+  else if(a.straight){const P=snapPts(a.pi,null),sn=(q)=>{let b=null,bd=Math.max(2*MM,8/view.z);for(const r of P){const d=Math.hypot(r[0]-q.x,r[1]-q.y);if(d<bd){bd=d;b=r}}return b?{x:b[0],y:b[1]}:q};
+    const p0=sn(a.p0),p1=sn(a.end);s.p=line(p0,p1,.5);if(Math.hypot(p1.x-p0.x,p1.y-p0.y)>2*MM)s.sh={k:'line',v:[p0.x,p0.y,p1.x,p1.y]}}
   else{s.p.push(a.raw.x,a.raw.y,a.rpr);s.p=smooth(s.p)}
   bbox(s);
   if(!a.shape&&!a.straight&&scribbleErase(a.pi,s))return;
@@ -1645,7 +1681,8 @@ const acts={
   fit,
   page(){const i=curPage()+1;pushUndo();B.pages.splice(i,0,{id:uid(),tpl:B.pages[i-1].tpl,_book:B.pages[i-1]._book,s:[]});changed();draw(7);goPage(i);toast('Seite '+(i+1)+' eingefügt')},
   math(){const b=bar.querySelector('[data-act=math]');popKind==='math'?closePop():openPop('math',b)},
-  fs(){const D=document,el=D.documentElement;
+  fs(){if(/iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document&&!document.fullscreenElement&&!document.webkitFullscreenElement&&!localStorage.getItem('hn-fstip')){localStorage.setItem('hn-fstip','1');toast('Tipp: Safari beendet Vollbild beim Wischen nach unten. Dauerhaft randlos: Teilen → „Zum Home-Bildschirm“ und die App von dort starten.',8000)}
+    const D=document,el=D.documentElement;
     if(D.fullscreenElement||D.webkitFullscreenElement){(D.exitFullscreen||D.webkitExitFullscreen).call(D)}
     else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500));else toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500)}},
   geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),cmp:()=>toggleCmp(),coord:()=>insertCoord(),
@@ -1656,35 +1693,36 @@ const pop=$('pop');let popKind=null;
 const PALETTE=['#141414','#5b6573','#9aa6b5','#ffffff','#1a4fd6','#3d8bfd','#0aa2c0','#0b8a44','#5cb85c','#a3c614','#ffcf1a','#ff9f1a','#e8590c','#d42020','#e64980','#b3249b','#7048e8','#6b3e26','#8c6d1f','#2b8a3e','#1c7ed6','#c92a2a','#f783ac','#495057'];
 function openPop(kind,anchor,slot){
   popKind=kind;pop.dataset.slot=slot==null?'':slot;
-  if(kind==='color'){const cur=COLORS[slot];
-    pop.innerHTML='<h4>Farbe für Platz '+(+slot+1)+'</h4><div class="pal">'+PALETTE.map(c=>`<button data-pc="${c}" aria-label="${c}" aria-pressed="${c.toLowerCase()===cur.toLowerCase()}" style="--c:${c}"><i></i></button>`).join('')+'</div><div class="row"><span class="lab">Eigene:</span><input type="color" value="'+(/^#[0-9a-f]{6}$/i.test(cur)?cur:'#141414')+'"></div>';
+  if(kind==='color'){const cur=CA()[slot],PAL=isM()?MPALETTE:PALETTE;
+    pop.innerHTML='<h4>'+(isM()?'Markerfarbe':'Farbe')+' für Platz '+(+slot+1)+'</h4><div class="pal">'+PAL.map(c=>`<button data-pc="${c}" aria-label="${c}" aria-pressed="${c.toLowerCase()===cur.toLowerCase()}" style="--c:${c}"><i></i></button>`).join('')+'</div><div class="row"><span class="lab">Eigene:</span><input type="color" value="'+(/^#[0-9a-f]{6}$/i.test(cur)?cur:'#141414')+'"></div>';
     pop.querySelector('input[type=color]').addEventListener('input',e=>setColor(slot,e.target.value));}
   else if(kind==='width'){
-    pop.innerHTML='<h4>Stärke für Platz '+(+slot+1)+'</h4><canvas class="prev" width="440" height="72"></canvas><div class="row"><input type="range" min="0.8" max="16" step="0.2" value="'+WIDTHS[slot]+'"><span class="lab"></span></div>';
+    pop.innerHTML='<h4>'+(isM()?'Markerstärke':'Stärke')+' für Platz '+(+slot+1)+'</h4><canvas class="prev" width="440" height="72"></canvas><div class="row"><input type="range" min="'+(isM()?4:.8)+'" max="'+(isM()?40:16)+'" step="'+(isM()?.5:.2)+'" value="'+WA()[slot]+'"><span class="lab"></span></div>';
     const r=pop.querySelector('input');r.addEventListener('input',()=>{setWidth(slot,+r.value);widthPrev()});widthPrev();}
   else if(kind==='eraser'){
-    pop.innerHTML='<h4>Radierer</h4><div class="row"><button class="txt" data-emode="stroke" aria-pressed="'+(emode==='stroke')+'">Ganzer Strich</button><button class="txt" data-emode="precise" aria-pressed="'+(emode==='precise')+'">Präzise</button></div><div class="row">'+
+    pop.innerHTML='<h4>Radierer</h4><div class="row"><button class="txt" data-emode="stroke" aria-pressed="'+(emode==='stroke')+'">Strich</button><button class="txt" data-emode="precise" aria-pressed="'+(emode==='precise')+'">Präzise</button></div><div class="row">'+
       [8,14,22].map((d,i)=>`<button class="er" data-esize="${i}" aria-label="Größe ${i+1}" aria-pressed="${esize===i}" style="--d:${d}px"><i></i></button>`).join('')+'</div>';}
   else if(kind==='xf'){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
-    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false]];
-    pop.innerHTML='<h4>Mathe-Werkzeuge</h4><div class="mt">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}">${l}</button>`).join('')+'</div>';}
+    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false]];
+    pop.innerHTML='<h4>Werkzeuge</h4><div class="mt">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}">${l}</button>`).join('')+'</div>';}
   pop.classList.add('on');
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth;
   pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';pop.style.top=(r.bottom+8)+'px';
 }
 function closePop(){pop.classList.remove('on');popKind=null}
 function widthPrev(){const slot=+pop.dataset.slot,c=pop.querySelector('canvas.prev');if(!c)return;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
-  const z=fitZ()||1.4;g.lineCap='round';g.strokeStyle=COLORS[col]||'#141414';g.lineWidth=WIDTHS[slot]*z*2;g.beginPath();g.moveTo(30,36);g.bezierCurveTo(150,-10,280,90,410,36);g.stroke();
-  pop.querySelector('.lab').textContent=(WIDTHS[slot]/MM).toFixed(2).replace('.',',')+' mm'}
-function setColor(slot,c){COLORS[slot]=c;col=+slot;tool='pen';styleSlots();savePal();buttons();for(const b of pop.querySelectorAll('[data-pc]'))b.setAttribute('aria-pressed',b.dataset.pc===c)}
-function setWidth(slot,w){WIDTHS[slot]=w;wid=+slot;tool='pen';styleSlots();savePal();buttons()}
+  const z=fitZ()||1.4;g.lineCap='round';g.globalAlpha=isM()?MK.a:1;g.strokeStyle=isM()?MCOLORS[mcol]:COLORS[col]||'#141414';g.lineWidth=Math.min(66,WA()[slot]*z*2);g.beginPath();g.moveTo(30,36);g.bezierCurveTo(150,-10,280,90,410,36);g.stroke();
+  pop.querySelector('.lab').textContent=(WA()[slot]/MM).toFixed(2).replace('.',',')+' mm'}
+function setColor(slot,c){if(isM()){MCOLORS[slot]=c;mcol=+slot}else{COLORS[slot]=c;col=+slot;tool='pen'}styleSlots();savePal();buttons();for(const b of pop.querySelectorAll('[data-pc]'))b.setAttribute('aria-pressed',b.dataset.pc===c)}
+function setWidth(slot,w){if(isM()){MWIDTHS[slot]=w;mwid=+slot}else{WIDTHS[slot]=w;wid=+slot;tool='pen'}styleSlots();savePal();buttons()}
 function styleSlots(){
-  bar.querySelectorAll('[data-col]').forEach(b=>{b.style.setProperty('--c',COLORS[+b.dataset.col]);b.title=b.ariaLabel='Farbe '+(+b.dataset.col+1)+' (lang drücken zum Ändern)'});
-  bar.querySelectorAll('[data-wid]').forEach(b=>{b.style.setProperty('--d',Math.max(3,Math.min(22,2+WIDTHS[+b.dataset.wid]*1.6))+'px');b.title='Stärke '+(+b.dataset.wid+1)+' (lang drücken zum Ändern)'});
+  const C=CA(),Wd=WA(),mk=isM();
+  bar.querySelectorAll('[data-col]').forEach(b=>{b.style.setProperty('--c',C[+b.dataset.col]);b.title=b.ariaLabel='Farbe '+(+b.dataset.col+1)+' (lang drücken zum Ändern)'});
+  bar.querySelectorAll('[data-wid]').forEach(b=>{b.style.setProperty('--d',Math.max(3,Math.min(22,mk?3+Wd[+b.dataset.wid]*.62:2+Wd[+b.dataset.wid]*1.6))+'px');b.title='Stärke '+(+b.dataset.wid+1)+' (lang drücken zum Ändern)'});
 }
-function savePal(){lib.pal={c:COLORS.slice(),w:WIDTHS.slice()};saveLib()}
+function savePal(){lib.pal={c:COLORS.slice(),w:WIDTHS.slice(),mc:MCOLORS.slice(),mw:MWIDTHS.slice()};saveLib()}
 onTap(pop,b=>{
   const d=b.dataset;
   if(d.pc){setColor(+pop.dataset.slot,d.pc);closePop();return}
@@ -1699,7 +1737,7 @@ let lpT=0,lpFired=false,lpPos=null;
 bar.addEventListener('pointerdown',e=>{
   const b=e.target.closest('[data-col],[data-wid],[data-tool=eraser]');clearTimeout(lpT);lpFired=false;if(!b)return;lpPos={x:e.clientX,y:e.clientY};
   lpT=setTimeout(()=>{lpFired=true;const d=b.dataset;
-    if(d.col){col=+d.col;tool='pen';openPop('color',b,d.col)}else if(d.wid){wid=+d.wid;tool='pen';openPop('width',b,d.wid)}else{tool='eraser';openPop('eraser',b)}
+    if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}openPop('color',b,d.col)}else if(d.wid){if(isM())mwid=+d.wid;else{wid=+d.wid;tool='pen'}openPop('width',b,d.wid)}else{tool='eraser';openPop('eraser',b)}
     buttons()},450);
 });
 bar.addEventListener('pointermove',e=>{if(lpPos&&Math.hypot(e.clientX-lpPos.x,e.clientY-lpPos.y)>12)clearTimeout(lpT)});
@@ -1709,8 +1747,8 @@ onTap(bar,b=>{
   if(lpFired){lpFired=false;return}
   const d=b.dataset;
   if(d.tool){tool=d.tool;if(tool!=='lasso'&&sel){sel=null;draw(4)}}
-  else if(d.col){col=+d.col;tool='pen';sel=null;draw(4)}
-  else if(d.wid){wid=+d.wid;tool='pen';sel=null;draw(4)}
+  else if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}sel=null;draw(4)}
+  else if(d.wid){if(isM())mwid=+d.wid;else{wid=+d.wid;tool='pen'}sel=null;draw(4)}
   else if(d.emode)emode=d.emode;
   else if(d.esize)esize=+d.esize;
   else if(d.act&&B)acts[d.act]();
@@ -1729,8 +1767,9 @@ function buttons(){
   body.dataset.tool=tool;
   const on=(s,f)=>{for(const b of bar.querySelectorAll(s))b.setAttribute('aria-pressed',f(b.dataset))};
   on('[data-tool]',d=>d.tool===tool);
-  on('[data-col]',d=>tool==='pen'&&+d.col===col);
-  on('[data-wid]',d=>tool==='pen'&&+d.wid===wid);
+  on('[data-col]',d=>tool==='pen'&&+d.col===col||tool==='marker'&&+d.col===mcol);
+  on('[data-wid]',d=>tool==='pen'&&+d.wid===wid||tool==='marker'&&+d.wid===mwid);
+  if(bar.dataset.pm!==String(isM())){bar.dataset.pm=String(isM());styleSlots()}
   on('[data-act=fs]',()=>!!(document.fullscreenElement||document.webkitFullscreenElement));
   on('[data-act=panel]',()=>pagesEl.classList.contains('on'));
   on('[data-act=math]',()=>!!(T&&(T.geo||T.cmp)));
@@ -1747,6 +1786,10 @@ let panelCur=-1;
 function closePanelIfNarrow(){if(pagesEl.classList.contains('on')&&W<760){pagesEl.classList.remove('on');buttons()}}
 function markCur(){if(!pagesEl.classList.contains('on'))return;const c=curPage();if(c!==panelCur){panelCur=c;pagesEl.querySelectorAll('.pg').forEach((el,i)=>el.classList.toggle('cur',i===c))}}
 let panelT=0;
+function nbLessons(){const m=B&&metaOf(B.id);if(!m)return[null,null];const L=lib.books.filter(x=>x.cls===m.cls).sort((a,b)=>a.created-b.created),i=L.indexOf(m);return[L[i-1]||null,L[i+1]||null]}
+async function gotoLesson(id){if(!B||!metaOf(id))return;flushAll();const cur=B.id;
+  if(!lib.tabs.includes(id)){const i=lib.tabs.indexOf(cur);if(i>=0){lib.tabs[i]=id;open.delete(cur)}else lib.tabs.push(id)}
+  await activate(id);refreshPanel(true);const nb=nbLessons();pagesEl.scrollTop=0}
 function refreshPanel(now){
   if(!pagesEl.classList.contains('on')||!B)return;
   clearTimeout(panelT);
@@ -1754,9 +1797,10 @@ function refreshPanel(now){
   const n=NP(),c=curPage();panelCur=c;
   const ic={tpl:'<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',down:'<path d="M12 5v14M6 13l6 6 6-6"/>',add:'<path d="M12 5v14M5 12h14"/>',del:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 14h10l1-14"/>'};
   const btn=(a,i,l,dis)=>`<button data-pa="${a}" data-i="${i}" aria-label="${l}" title="${l}"${dis?' disabled':''}><svg viewBox="0 0 24 24">${ic[a]}</svg></button>`;
-  pagesEl.innerHTML='<h2>'+n+(n===1?' Seite':' Seiten')+'</h2>'+B.pages.map((p,i)=>
+  const nb=nbLessons(),nl=(d,m)=>m?`<button class="nl" data-pa="lesson" data-id="${m.id}"><svg viewBox="0 0 24 24"><path d="${d<0?'M12 19V5M6 11l6-6 6 6':'M12 5v14M6 13l6 6 6-6'}"/></svg><span><small>${d<0?'Vorherige':'Nächste'} Stunde</small>${esc(m.title)}</span></button>`:'';
+  pagesEl.innerHTML=nl(-1,nb[0])+'<h2>'+n+(n===1?' Seite':' Seiten')+'</h2>'+B.pages.map((p,i)=>
     `<div class="pg${i===c?' cur':''}"><canvas data-pa="go" data-i="${i}" width="10" height="10"></canvas><div class="row"><span>${i+1}</span><div class="pb">`+
-    btn('up',i,'Nach oben',i===0)+btn('down',i,'Nach unten',i===n-1)+btn('tpl',i,'Linierung')+btn('add',i,'Neue Seite dahinter')+btn('del',i,'Seite löschen',n<2)+`</div></div></div>`).join('');
+    btn('up',i,'Nach oben',i===0)+btn('down',i,'Nach unten',i===n-1)+btn('tpl',i,'Linierung')+btn('add',i,'Neue Seite dahinter')+btn('del',i,'Seite löschen',n<2)+`</div></div></div>`).join('')+nl(1,nb[1]);
   const cw=Math.round(pagesEl.clientWidth-24)||188;
   pagesEl.querySelectorAll('canvas').forEach((c,i)=>thumb(c,B.pages[i],cw));
 }
@@ -1773,6 +1817,7 @@ function thumb(c,pg,cw){
 }
 onTap(pagesEl,b=>{
   const a=b.dataset.pa,i=+b.dataset.i;
+  if(a==='lesson'){gotoLesson(b.dataset.id);return}
   if(a==='go'){goPage(i);closePanelIfNarrow();return}
   if(a==='tpl'){chooseTpl(i);return}
   if(a==='del'&&B.composite&&B.pages.filter(p=>p._book===B.pages[i]._book).length<2){toast('Die letzte Seite einer Stunde kann hier nicht gelöscht werden.',3500);return}
@@ -1989,7 +2034,7 @@ const CLIENT={onedrive:'',dropbox:''};          // Client-IDs der App-Registrier
 const REDIR=location.origin+location.pathname;
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
-let cloud={prov:null,tok:null,base:null,media:{},rev:null,last:0,err:''};
+let cloud={wasIn:false,prov:null,tok:null,base:null,media:{},rev:null,last:0,err:''};
 class CloudConflict extends Error{}
 class CloudAuth extends Error{}
 const PROV={
@@ -2024,7 +2069,7 @@ if(window.__hnFakeCloud)PROV.fake={name:'Testwolke',fake:true,
   async put(p,blob,rev){const b=b64u(await blob.arrayBuffer()).replace(/-/g,'+').replace(/_/g,'/');const r=await window.__hnFakeCloud('put',p,b+'='.repeat((4-b.length%4)%4),rev===undefined?'*':rev);if(r==='conflict')throw new CloudConflict();return r},
   async del(p){await window.__hnFakeCloud('del',p)}};
 const P_=()=>PROV[cloud.prov];
-async function saveCloud(){await store.set('cloud',{prov:cloud.prov,tok:cloud.tok,base:cloud.base,media:cloud.media,rev:cloud.rev,last:cloud.last}).catch(()=>{})}
+async function saveCloud(){await store.set('cloud',{prov:cloud.prov,wasIn:cloud.wasIn||!!cloud.tok,tok:cloud.tok,base:cloud.base,media:cloud.media,rev:cloud.rev,last:cloud.last}).catch(()=>{})}
 async function cfetch(url,o={},retry=true){
   if(!cloud.tok)throw new CloudAuth();
   if(cloud.tok.exp&&Date.now()>cloud.tok.exp-60e3)await refreshTok();
@@ -2035,16 +2080,16 @@ async function cfetch(url,o={},retry=true){
 async function tokReq(body){
   const p=P_(),r=await fetch(p.token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:CLIENT[cloud.prov],...body})});
   const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw new CloudAuth(j.error_description||j.error||('Anmeldung '+r.status));
-  cloud.tok={at:j.access_token,rt:j.refresh_token||(cloud.tok&&cloud.tok.rt),exp:Date.now()+(+j.expires_in||3600)*1000};await saveCloud();
+  cloud.tok={at:j.access_token,rt:j.refresh_token||(cloud.tok&&cloud.tok.rt),exp:Date.now()+(+j.expires_in||3600)*1000,rtAt:body.grant_type==='authorization_code'?Date.now():(cloud.tok&&cloud.tok.rtAt)||Date.now()};await saveCloud();
 }
 async function refreshTok(){if(!cloud.tok||!cloud.tok.rt)throw new CloudAuth();try{await tokReq({grant_type:'refresh_token',refresh_token:cloud.tok.rt,...(P_().scope?{scope:P_().scope}:{})})}catch(e){cloud.tok=null;await saveCloud();throw new CloudAuth()}}
-async function cloudLogin(prov){
+async function cloudLogin(prov,silent){
   if(PROV[prov].fake){if(cloud.prov!==prov){cloud.base=null;cloud.media={}}cloud.prov=prov;cloud.tok={at:'x',rt:'x',exp:Date.now()+864e5};await saveCloud();return cloudSync()}
   if(!CLIENT[prov]){toast(PROV[prov].name+' ist noch nicht eingerichtet (Client-ID fehlt).',4500);return}
   flushAll();
   const ver=rnd(48),st=rnd(16),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
-  localStorage.setItem('hn-oauth',JSON.stringify({ver,st,prov}));
-  const p=PROV[prov],q=new URLSearchParams({client_id:CLIENT[prov],response_type:'code',redirect_uri:REDIR,code_challenge:ch,code_challenge_method:'S256',state:st,...(p.scope?{scope:p.scope}:{}),...p.extra});
+  localStorage.setItem('hn-oauth',JSON.stringify({ver,st,prov,silent:!!silent}));if(silent)localStorage.setItem('hn-silent',String(Date.now()));
+  const p=PROV[prov],q=new URLSearchParams({client_id:CLIENT[prov],response_type:'code',redirect_uri:REDIR,code_challenge:ch,code_challenge_method:'S256',state:st,...(p.scope?{scope:p.scope}:{}),...p.extra,...(silent?{prompt:'none'}:{})});
   location.href=p.auth+'?'+q;
 }
 async function cloudCallback(){
@@ -2052,10 +2097,10 @@ async function cloudCallback(){
   if(!code&&!e)return false;
   history.replaceState(null,'',REDIR);
   const s=JSON.parse(localStorage.getItem('hn-oauth')||'null');localStorage.removeItem('hn-oauth');
-  if(e||!s||s.st!==st){toast('Anmeldung abgebrochen.',3500);return true}
+  if(e||!s||s.st!==st){if(s&&s.silent){cloud.prov=s.prov;cloud.tok=null;await saveCloud();toast(PROV[s.prov].name+': bitte in der Bibliothek unter „Cloud“ einmal neu anmelden.',6000)}else toast('Anmeldung abgebrochen.',3500);return true}
   if(cloud.prov!==s.prov){cloud.base=null;cloud.media={};cloud.rev=null}
   cloud.prov=s.prov;
-  try{await tokReq({grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:s.ver});toast('Mit '+P_().name+' verbunden',3000)}catch(x){toast('Anmeldung fehlgeschlagen: '+x.message,5000)}
+  try{await tokReq({grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:s.ver});if(!s.silent)toast('Mit '+P_().name+' verbunden',3000)}catch(x){toast('Anmeldung fehlgeschlagen: '+x.message,5000)}
   return true;
 }
 // --- Medien: data-URLs als eigene Dateien ---
@@ -2094,7 +2139,7 @@ async function cloudSync(quiet=true){
   if(!cloud.prov||!cloud.tok)return;
   if(syncing)return syncing;
   syncing=(async()=>{for(let k=0;k<3;k++){try{await syncOnce();cloud.err='';return true}catch(e){if(e instanceof CloudConflict)continue;
-      cloud.err=e instanceof CloudAuth?'auth':String(e.message||e);if(e instanceof CloudAuth)toast('Cloud-Anmeldung abgelaufen – in der Bibliothek unter „Cloud“ neu anmelden.',5000);else if(!quiet)toast('Abgleich fehlgeschlagen: '+cloud.err,5000);console.warn(e);return false}}})()
+      cloud.err=e instanceof CloudAuth?'auth':String(e.message||e);if(e instanceof CloudAuth){cloud.wasIn=true;if(!needRenew())toast('Cloud-Anmeldung abgelaufen – in der Bibliothek unter „Cloud“ neu anmelden.',5000)}else if(!quiet)toast('Abgleich fehlgeschlagen: '+cloud.err,5000);console.warn(e);return false}}})()
     .finally(()=>{syncing=null;clearTimeout(syncT);syncT=setTimeout(()=>cloudSync(),180000);if(libEl.classList.contains('on'))$('lStore').textContent=storeText()});
   return syncing;
 }
@@ -2153,9 +2198,15 @@ async function syncOnce(){
   if(nDown||nConf||nDel)toast('Abgeglichen: '+[nDown&&nDown+' geladen',nUp&&nUp+' hochgeladen',nDel&&nDel+' gelöscht',nConf&&nConf+' Konflikt-Kopie'].filter(Boolean).join(', '),3500);
 }
 async function cloudPDF(blob,name,cls){if(!cloud.tok)return;try{await P_().put('PDF/'+(cls?cls.replace(/[\\/:*?"<>|]+/g,'-')+'/':'')+name,blob);toast('PDF auch in '+P_().name+' abgelegt',2500)}catch(e){console.warn(e)}}
+// OneDrive gibt reinen Web-Apps nur 24 h gültige Refresh-Tokens. Deshalb holt die App beim Start bzw. beim Zurückkehren
+// einen neuen Code per kurzer Weiterleitung ohne Eingabe (prompt=none), solange das Microsoft-Konto angemeldet bleibt.
+function needRenew(){return cloud.prov==='onedrive'&&CLIENT.onedrive&&(cloud.tok?Date.now()-(cloud.tok.rtAt||0)>20*3600e3:cloud.wasIn)}
+function autoRenew(){if(!needRenew()||act||dlgOpen)return false;const t=+localStorage.getItem('hn-silent')||0;if(Date.now()-t<30*60e3)return false;flushAll();cloudLogin('onedrive',true);return true}
 async function cloudInit(){
   const s=await store.get('cloud').catch(()=>null);if(s)Object.assign(cloud,s);
   if(await cloudCallback()){}
+  if(cloud.tok)cloud.wasIn=true;
+  if(autoRenew())return;
   if(cloud.prov&&cloud.tok)cloudSync();
 }
 function cloudText(){
@@ -2205,7 +2256,7 @@ let hintT=setTimeout(hideHint,9000);
 function hideHint(){hint.classList.add('off')}
 function toast(m,ms=2600){hint.textContent=m;hint.classList.remove('off');clearTimeout(hintT);hintT=setTimeout(hideHint,ms)}
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll();cloudSoon(0)}else if(cloud.tok&&Date.now()-cloud.last>60000)cloudSync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll();cloudSoon(0)}else if(!autoRenew()&&cloud.tok&&Date.now()-cloud.last>60000)cloudSync()});
 document.addEventListener('fullscreenchange',()=>buttons());document.addEventListener('webkitfullscreenchange',()=>buttons());
 window.addEventListener('pagehide',flushAll);
 
@@ -2217,8 +2268,9 @@ if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===windo
   await store.init();
   await loadLib();
   try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted();if(!persisted)persisted=await navigator.storage.persist()}}catch(_){}
-  if(lib.pal){lib.pal.c&&lib.pal.c.forEach((c,i)=>{if(i<4&&typeof c==='string')COLORS[i]=c});lib.pal.w&&lib.pal.w.forEach((w,i)=>{if(i<3&&+w>0)WIDTHS[i]=+w})}
+  if(lib.pal){lib.pal.c&&lib.pal.c.forEach((c,i)=>{if(i<4&&typeof c==='string')COLORS[i]=c});lib.pal.w&&lib.pal.w.forEach((w,i)=>{if(i<3&&+w>0)WIDTHS[i]=+w});lib.pal.mc&&lib.pal.mc.forEach((c,i)=>{if(i<4&&typeof c==='string')MCOLORS[i]=c});lib.pal.mw&&lib.pal.mw.forEach((w,i)=>{if(i<3&&+w>0)MWIDTHS[i]=+w})}
   styleSlots();
+  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){const f=bar.querySelector('[data-act=fs]');if(f)f.hidden=true}
   lib.tabs=lib.tabs.filter(id=>metaOf(id)||isClassDoc(id));
   buttons();resize();
   const a=lib.active&&lib.tabs.includes(lib.active)?lib.active:lib.tabs[0];
