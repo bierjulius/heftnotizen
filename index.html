@@ -110,7 +110,7 @@ body.empty #bar>*{visibility:hidden}
 .app{position:absolute;left:0;top:0;pointer-events:auto;border-radius:8px 8px 0 0}
 .app .ah{height:30px;display:flex;align-items:center;gap:4px;background:#3c4350;color:#fff;border-radius:8px 8px 0 0;padding:0 2px 0 10px;font-size:13px;cursor:grab;touch-action:none}
 .app .an{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.app .ah button{height:28px;color:#fff;font-size:13px}.app .ah .ax{width:30px}.app .ah .am,.app .ah .ap{padding:0 8px;background:rgba(255,255,255,.14)}
+.app .ah button{height:28px;color:#fff;font-size:13px}.app .ah .ax{width:30px}.app .ah .am{padding:0 8px;background:rgba(255,255,255,.14)}
 .app iframe{display:block;border:0;background:#fff;box-shadow:0 0 0 1px #9aa6b5}
 .app .rs{position:absolute;right:-10px;bottom:-10px;width:26px;height:26px;border-radius:50%;background:#1f5fe0;border:3px solid #fff;touch-action:none;cursor:nwse-resize}
 .app.write{pointer-events:none}.app.write .ah,.app.write .rs{pointer-events:auto}.app.write iframe{opacity:.97}
@@ -277,7 +277,7 @@ const metaOf=id=>lib.books.find(b=>b.id===id);
 const extra=s=>({...(s.g?{g:1}:{}),...(s.cs?{cs:s.cs}:{})});
 function packBook(b){return{id:b.id,pages:b.pages.map(p=>({id:p.id,...(p.tpl&&p.tpl!=='karo'?{tpl:p.tpl}:{}),...(p.bg?{bg:{src:p.bg.src,x:p.bg.x,y:p.bg.y,w:p.bg.w,h:p.bg.h}}:{}),...(p.app&&p.app.length?{app:p.app.map(a=>({id:a.id,kind:a.kind,src:a.src,name:a.name,x:a.x,y:a.y,w:a.w,h:a.h,...(a.snap?{snap:a.snap}:{})}))}:{}),...(p.img&&p.img.length?{img:p.img.map(m=>({id:m.id,src:m.src,x:m.x,y:m.y,w:m.w,h:m.h}))}:{}),s:p.s.map(s=>({t:s.t,c:s.c,w:s.w,...extra(s),p:s.p.map((n,i)=>i%3===2?Math.round(n*100)/100:Math.round(n*10)/10)}))}))}}
 function unpackBook(d){
-  const pages=(d&&Array.isArray(d.pages)?d.pages:[]).map(p=>({id:p.id||uid(),tpl:TPL[p.tpl]?p.tpl:'karo',...(p.bg&&typeof p.bg.src==='string'&&p.bg.src.startsWith('data:image/')?{bg:{src:p.bg.src,x:+p.bg.x||0,y:+p.bg.y||0,w:+p.bg.w||PW,h:+p.bg.h||PH}}:{}),...(Array.isArray(p.app)?{app:p.app.filter(a=>a&&(a.kind==='html'||a.kind==='url')&&typeof a.src==='string').map(a=>({id:a.id||uid(),kind:a.kind,src:a.src,name:String(a.name||''),x:+a.x||0,y:+a.y||0,w:+a.w||400,h:+a.h||300,...(typeof a.snap==='string'&&a.snap.startsWith('data:image/')?{snap:a.snap}:{})}))}:{}),...(Array.isArray(p.img)?{img:p.img.filter(m=>m&&typeof m.src==='string'&&m.src.startsWith('data:image/')).map(m=>({id:m.id||uid(),src:m.src,x:+m.x||0,y:+m.y||0,w:+m.w||100,h:+m.h||100}))}:{}),s:(Array.isArray(p.s)?p.s:[])
+  const pages=(d&&Array.isArray(d.pages)?d.pages:[]).map(p=>({id:p.id||uid(),tpl:TPL[p.tpl]?p.tpl:'karo',...(p.bg&&typeof p.bg.src==='string'&&p.bg.src.startsWith('data:image/')?{bg:{src:p.bg.src,x:+p.bg.x||0,y:+p.bg.y||0,w:+p.bg.w||PW,h:+p.bg.h||PH}}:{}),...(Array.isArray(p.app)?{app:p.app.filter(a=>a&&(a.kind==='html'||a.kind==='url'||a.kind==='ggb')&&typeof a.src==='string').map(a=>({id:a.id||uid(),kind:a.kind,src:a.src,name:String(a.name||''),x:+a.x||0,y:+a.y||0,w:+a.w||400,h:+a.h||300,...(typeof a.snap==='string'&&a.snap.startsWith('data:image/')?{snap:a.snap}:{})}))}:{}),...(Array.isArray(p.img)?{img:p.img.filter(m=>m&&typeof m.src==='string'&&m.src.startsWith('data:image/')).map(m=>({id:m.id||uid(),src:m.src,x:+m.x||0,y:+m.y||0,w:+m.w||100,h:+m.h||100}))}:{}),s:(Array.isArray(p.s)?p.s:[])
     .filter(s=>s&&Array.isArray(s.p)&&s.p.length>=3&&s.p.length%3===0)
     .map(s=>bbox({t:s.t==='m'?'m':'p',c:String(s.c),w:+s.w||3,...extra(s),p:s.p.map(Number)}))}));
   if(!pages.length)pages.push({id:uid(),s:[]},{id:uid(),s:[]});
@@ -1080,7 +1080,7 @@ let htmlPickCb=null;htmlPick.addEventListener('change',async()=>{const f=htmlPic
 function normUrl(u){
   u=u.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;
   let m=u.match(/geogebra\.org\/(?:m|material\/show\/id|material\/iframe\/id|classic|calculator|graphing|geometry)\/([A-Za-z0-9]{5,})/);
-  if(m)return{src:'https://www.geogebra.org/material/iframe/id/'+m[1]+'/sfsb/true/smb/false/stb/false/stbh/false/ai/false/asb/false/sri/true/rc/false/ld/false/sdz/true/ctl/false',name:'GeoGebra '+m[1]};
+  if(m)return{kind:'ggb',src:m[1],name:'GeoGebra '+m[1]};
   try{const x=new URL(u);if(x.protocol!=='https:'&&x.protocol!=='http:')return null;return{src:x.href,name:x.hostname}}catch(_){return null}
 }
 async function insertApplet(){
@@ -1108,33 +1108,39 @@ async function shot(){const pr=Math.min(2,devicePixelRatio||1)*1.2,W=innerWidth,
     return c.toDataURL('image/jpeg',.88)}}
 addEventListener('message',async e=>{const id=e.data&&e.data.hnSnap;if(!id)return;let url=null;try{url=await shot()}catch(_){}parent.postMessage({hnSnapId:id,url},'*')});})();<\/script>`;
 const withSnap=src=>src+'\n'+SNAPJS;
+// GeoGebra über die offizielle Einbettung (deployggb.js), damit das Bild per API abrufbar ist
+const ggbDoc=id=>`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}#g{width:100%;height:100%}</style>
+<script src="https://www.geogebra.org/apps/deployggb.js"><\/script></head><body><div id="g"></div><script>
+const P={material_id:${JSON.stringify(id)},width:innerWidth,height:innerHeight,showToolBar:false,showAlgebraInput:false,showMenuBar:false,enableRightClick:false,showResetIcon:true,enableShiftDragZoom:true,borderColor:'#FFFFFF',showFullscreenButton:true,appletOnLoad:a=>{window.A=a}};
+try{new GGBApplet(P,true).inject('g')}catch(e){document.body.textContent='GeoGebra konnte nicht geladen werden (Internet?).'}
+let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(()=>{try{(window.A||window.ggbApplet).setSize(innerWidth,innerHeight)}catch(_){}},150)});
+addEventListener('message',e=>{const id=e.data&&e.data.hnSnap;if(!id)return;let url=null;try{const a=window.A||window.ggbApplet;url='data:image/png;base64,'+a.getPNGBase64(1.5,false,96)}catch(_){}parent.postMessage({hnSnapId:id,url},'*')});
+<\/script></body></html>`;
+const oldGgb=a=>{const m=a.kind==='url'&&a.src.match(/geogebra\.org\/material\/iframe\/id\/([A-Za-z0-9]+)/);return m?m[1]:null};
+function frameFor(f,a){
+  const gid=a.kind==='ggb'?a.src:oldGgb(a);
+  if(gid){f.sandbox='allow-scripts allow-same-origin allow-popups allow-forms';f.srcdoc=ggbDoc(gid);return}
+  if(a.kind==='html'){f.sandbox='allow-scripts allow-forms allow-modals allow-popups';f.srcdoc=withSnap(a.src);return}
+  f.sandbox='allow-scripts allow-same-origin allow-forms allow-popups allow-modals';f.src=a.src;
+}
+const canSnap=a=>a.kind==='html'||a.kind==='ggb'||!!oldGgb(a);
 const snapWait=new Map();
 window.addEventListener('message',e=>{const d=e.data;if(d&&d.hnSnapId&&snapWait.has(d.hnSnapId)){const f=snapWait.get(d.hnSnapId);snapWait.delete(d.hnSnapId);f(d.url||null)}});
 function askSnap(frame,ms=6000){return new Promise(res=>{const id=uid();snapWait.set(id,res);setTimeout(()=>{if(snapWait.has(id)){snapWait.delete(id);res(null)}},ms);try{frame.contentWindow.postMessage({hnSnap:id},'*')}catch(_){res(null)}})}
 function setSnap(pi,a,url){const pg=B.pages[pi];pg.app=(pg.app||[]).map(x=>x.id===a.id?{...x,snap:url}:x);saveBook(B);refreshPanel()}
 async function refreshSnaps(){
   for(let pi=0;pi<B.pages.length;pi++)for(const a of B.pages[pi].app||[]){
-    if(a.kind!=='html')continue;
+    if(!canSnap(a))continue;
     const d=appDom.get(a.id);let url=null;
     if(d)url=await askSnap(d.frame);
     else if(!a.snap){   // nicht sichtbar und noch kein Bild: kurz unsichtbar laden
-      const f=document.createElement('iframe');f.sandbox='allow-scripts';f.style.cssText=`position:fixed;left:-10000px;top:0;border:0;width:${Math.round(a.w*fitZ())}px;height:${Math.round(a.h*fitZ())}px`;
-      f.srcdoc=withSnap(a.src);document.body.appendChild(f);
-      await new Promise(r=>{f.onload=r;setTimeout(r,4000)});await new Promise(r=>setTimeout(r,600));
+      const f=document.createElement('iframe');f.style.cssText=`position:fixed;left:-10000px;top:0;border:0;width:${Math.round(a.w*fitZ())}px;height:${Math.round(a.h*fitZ())}px`;
+      frameFor(f,a);document.body.appendChild(f);
+      await new Promise(r=>{f.onload=r;setTimeout(r,4000)});await new Promise(r=>setTimeout(r,a.kind==='html'?600:5000));
       url=await askSnap(f);f.remove();
     }
     if(url)setSnap(pi,a,url);
   }
-}
-function pickSnap(d){
-  imgPickCb=async f=>{
-    const u=URL.createObjectURL(f),i=new Image();await new Promise((r,j)=>{i.onload=r;i.onerror=j;i.src=u}).catch(()=>null);
-    if(!i.naturalWidth){toast('Das Bild konnte nicht gelesen werden.',3500);return}
-    const sc=Math.min(1,1600/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*sc);c.height=Math.round(i.naturalHeight*sc);
-    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);
-    setSnap(d.pi,d.a,c.toDataURL('image/jpeg',.85));toast('Vorschaubild hinterlegt – erscheint im PDF-Export',3500);
-  };
-  imgPick.click();
 }
 function syncApps(){
   const seen=new Set();
@@ -1155,18 +1161,16 @@ function syncApps(){
 }
 function makeApp(a){
   const el=document.createElement('div');el.className='app';
-  el.innerHTML=`<div class="ah"><span class="an"></span><button class="txt ap" title="Vorschaubild für den PDF-Export hinterlegen">Bild</button><button class="txt am">Schreiben</button><button class="ax" aria-label="Applet entfernen">✕</button></div><div class="rs" aria-label="Größe ändern"></div>`;
+  el.innerHTML=`<div class="ah"><span class="an"></span><button class="txt am">Schreiben</button><button class="ax" aria-label="Applet entfernen">✕</button></div><div class="rs" aria-label="Größe ändern"></div>`;
   el.querySelector('.an').textContent=a.name||'Applet';
   const f=document.createElement('iframe');f.allow='fullscreen';f.loading='lazy';
-  if(a.kind==='html'){f.sandbox='allow-scripts allow-forms allow-modals allow-popups';f.srcdoc=withSnap(a.src)}
-  else{f.sandbox='allow-scripts allow-same-origin allow-forms allow-popups allow-modals';f.src=a.src}
+  frameFor(f,a);
   el.insertBefore(f,el.querySelector('.rs'));
   const d={el,frame:f,a,src:a.src,mode:'use',drag:null};
   const mb=el.querySelector('.am');
   onTap(el.querySelector('.ah'),b=>{
     if(b.classList.contains('am')){d.mode=d.mode==='use'?'write':'use';el.classList.toggle('write',d.mode==='write');mb.textContent=d.mode==='write'?'Bedienen':'Schreiben';mb.setAttribute('aria-pressed',d.mode==='write')}
     else if(b.classList.contains('ax'))replaceApp(d.pi,d.a,null);
-    else if(b.classList.contains('ap'))pickSnap(d);
   });
   const dragger=(h,kind)=>h.addEventListener('pointerdown',e=>{
     if(e.target.closest('button'))return;e.preventDefault();e.stopPropagation();h.setPointerCapture(e.pointerId);
