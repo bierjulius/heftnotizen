@@ -1715,7 +1715,7 @@ function openPop(kind,anchor,slot){
     pop.innerHTML='<h4>'+(isM()?'Markerstärke':isE()?'Radierergröße':'Stärke')+' für Platz '+(+slot+1)+'</h4><canvas class="prev" width="440" height="72"></canvas><div class="row"><input type="range" min="'+(isM()?4:isE()?3:.8)+'" max="'+(isM()?40:isE()?60:16)+'" step="'+(isM()?.5:isE()?1:.2)+'" value="'+WA()[slot]+'"><span class="lab"></span></div>';
     const r=pop.querySelector('input');r.addEventListener('input',()=>{setWidth(slot,+r.value);widthPrev()});widthPrev();}
   else if(kind==='eraser'){
-    pop.innerHTML='<h4>Radierer</h4><div class="row"><button class="txt" data-emode="stroke" aria-pressed="'+(emode==='stroke')+'">Strich</button><button class="txt" data-emode="precise" aria-pressed="'+(emode==='precise')+'">Präzise</button></div><p style="margin:8px 4px 0;font-size:12px;color:var(--mut)">Größe: rechts in der Leiste, lang drücken zum Anpassen</p>';}
+    pop.innerHTML='<h4>Radierer</h4><div class="row"><button class="txt" data-emode="stroke" aria-pressed="'+(emode==='stroke')+'">Strich</button><button class="txt" data-emode="precise" aria-pressed="'+(emode==='precise')+'">Präzise</button></div>';}
   else if(kind==='xf'){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
