@@ -208,6 +208,7 @@ body.empty #bar>*{visibility:hidden}
 #pop input[type=color]{width:44px;height:36px;border:0;padding:0;background:none}
 #pop .prev{display:block;width:100%;height:36px}
 #pop .lab{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums;min-width:60px}
+#pop .mi{display:flex;gap:4px}#pop .mi button{width:52px;height:52px;background:var(--bar2);border-radius:12px}#pop .mi svg{width:28px;height:28px}#pop .mi button[aria-pressed=true]{background:var(--sel)}
 #pop .mt{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 #pop .mt button{width:auto;height:52px;display:flex;gap:10px;justify-content:start;padding:0 14px;background:var(--bar2);font-size:14px;font-weight:500}
 #pop .mt button[aria-pressed=true]{background:var(--sel)}
@@ -786,31 +787,41 @@ function drawTools(x){
 }
 function drawGeo(x,g){
   setT(x);x.translate(g.x,g.y);x.rotate(g.a);
-  const ink='rgba(20,45,80,.85)',u=MM;
-  x.beginPath();x.moveTo(-GH,0);x.lineTo(GH,0);x.lineTo(0,-GH);x.closePath();
-  x.fillStyle='rgba(205,228,245,.42)';x.fill();x.lineWidth=.35*u;x.strokeStyle='rgba(20,45,80,.55)';x.stroke();
-  // Parallelen
-  x.beginPath();for(let d=5;d<=40;d+=5){const y=-d*u,w=GH+y-3*u;x.moveTo(-w,y);x.lineTo(w,y)}
-  x.lineWidth=.12*u;x.strokeStyle='rgba(20,45,80,.28)';x.stroke();
-  // cm-Skala, 0 in der Mitte
+  const u=MM,ink='rgba(22,26,32,.9)',red='rgba(178,34,34,.9)',rr=3*u;
+  // Körper: durchsichtiges Dreieck mit abgerundeten Ecken und leicht dunklerem Rand
+  const body=(k)=>{const A=[-GH+k*2.414,-k],B=[GH-k*2.414,-k],C=[0,-GH+k*1.414];x.beginPath();x.moveTo(0,-k);x.arcTo(B[0],B[1],C[0],C[1],rr);x.arcTo(C[0],C[1],A[0],A[1],rr);x.arcTo(A[0],A[1],0,-k,rr);x.closePath()};
+  body(0);x.fillStyle='rgba(214,232,244,.40)';x.fill();x.lineWidth=.3*u;x.strokeStyle='rgba(60,90,120,.55)';x.stroke();
+  body(1.6*u);x.lineWidth=.12*u;x.strokeStyle='rgba(60,90,120,.25)';x.stroke();
+  // Parallelen zur Zeichenkante (alle 5 mm), Abstände in cm beschriftet
+  x.font=(2.4*u)+'px system-ui,sans-serif';x.textBaseline='middle';
+  for(let d=5;d<=55;d+=5){const y=-d*u,w=GH-d*u-4*u;if(w<8*u)break;
+    x.beginPath();x.moveTo(-w,y);x.lineTo(w,y);x.lineWidth=(d%10?.08:.13)*u;x.strokeStyle=d%10?'rgba(22,26,32,.22)':'rgba(22,26,32,.4)';
+    if(d%10)x.setLineDash([1.2*u,1.2*u]);x.stroke();x.setLineDash([]);
+    if(d%10===0){x.fillStyle=ink;x.textAlign='right';x.fillText(String(d/10),-w-.8*u,y);x.textAlign='left';x.fillText(String(d/10),w+.8*u,y)}}
+  // Mittelsenkrechte und 45°-Hilfslinien
+  x.beginPath();x.moveTo(0,-8*u);x.lineTo(0,-GH+9*u);x.lineWidth=.13*u;x.strokeStyle='rgba(22,26,32,.45)';x.stroke();
+  // mm/cm-Skala an der Zeichenkante, 0 in der Mitte
   x.beginPath();
-  for(let m=-75;m<=75;m++){const l=m%10===0?5:m%5===0?3.5:2;x.moveTo(m*u,0);x.lineTo(m*u,-l*u)}
-  x.lineWidth=.15*u;x.strokeStyle=ink;x.stroke();
-  x.fillStyle=ink;x.textAlign='center';x.textBaseline='alphabetic';x.font=(2.8*u)+'px system-ui,sans-serif';
-  for(let cm=-7;cm<=7;cm++)x.fillText(String(Math.abs(cm)),cm*10*u,-6.3*u);
-  // Winkelskala, Mittelpunkt auf der 0
-  const R=48*u;x.beginPath();
-  for(let d=0;d<=180;d++){const a=-d*Math.PI/180,l=d%10===0?5:d%5===0?3.2:1.8,c=Math.cos(a),s=Math.sin(a);x.moveTo(c*R,s*R);x.lineTo(c*(R-l*u),s*(R-l*u))}
-  x.lineWidth=.15*u;x.stroke();
-  x.beginPath();x.arc(0,0,R,Math.PI,2*Math.PI);x.lineWidth=.15*u;x.stroke();
-  x.font=(2.3*u)+'px system-ui,sans-serif';x.textBaseline='middle';
+  for(let m=-74;m<=74;m++){const l=m%10===0?4.6:m%5===0?3.2:1.9;x.moveTo(m*u,0);x.lineTo(m*u,-l*u)}
+  x.lineWidth=.14*u;x.strokeStyle=ink;x.stroke();
+  x.fillStyle=ink;x.textAlign='center';x.textBaseline='alphabetic';x.font='600 '+(3*u)+'px system-ui,sans-serif';
+  for(let cm=-7;cm<=7;cm++)x.fillText(String(Math.abs(cm)),cm*10*u,-5.6*u);
+  // Winkelskala: Halbkreis um die 0, zwei gegenläufige Zahlenreihen
+  const R=50*u;x.beginPath();
+  for(let d=0;d<=180;d++){const a=-d*Math.PI/180,l=d%10===0?4.4:d%5===0?3:1.7,c=Math.cos(a),s=Math.sin(a);x.moveTo(c*R,s*R);x.lineTo(c*(R-l*u),s*(R-l*u))}
+  x.lineWidth=.13*u;x.strokeStyle=ink;x.stroke();
+  x.beginPath();x.arc(0,0,R,Math.PI,2*Math.PI);x.lineWidth=.12*u;x.stroke();
+  x.beginPath();x.arc(0,0,R-14.5*u,Math.PI*1.06,Math.PI*1.94);x.lineWidth=.08*u;x.strokeStyle='rgba(22,26,32,.35)';x.stroke();
+  x.textBaseline='middle';
   for(let d=20;d<=160;d+=10){const a=-d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-    x.fillStyle=ink;x.fillText(String(180-d),c*(R-8.5*u),s*(R-8.5*u));
-    x.fillStyle='rgba(170,30,30,.85)';x.fillText(String(d),c*(R-13*u),s*(R-13*u))}
-  x.beginPath();x.arc(0,0,1.2*u,0,Math.PI*2);x.lineWidth=.2*u;x.strokeStyle=ink;x.stroke();
-  // Drehknopf
-  x.beginPath();x.arc(0,-GH*.74,5*u,0,Math.PI*2);x.fillStyle='rgba(20,45,80,.12)';x.fill();x.lineWidth=.3*u;x.strokeStyle='rgba(20,45,80,.5)';x.stroke();
-  x.beginPath();x.arc(0,-GH*.74,2.6*u,-2.6,1.2);x.stroke();
+    x.save();x.translate(c*(R-7.6*u),s*(R-7.6*u));x.rotate(a+Math.PI/2);x.font='600 '+(2.5*u)+'px system-ui,sans-serif';x.fillStyle=ink;x.fillText(String(180-d),0,0);x.restore();
+    x.save();x.translate(c*(R-11.6*u),s*(R-11.6*u));x.rotate(a+Math.PI/2);x.font=(2.2*u)+'px system-ui,sans-serif';x.fillStyle=red;x.fillText(String(d),0,0);x.restore()}
+  // Nullpunkt
+  x.beginPath();x.moveTo(-1.6*u,0);x.lineTo(1.6*u,0);x.moveTo(0,0);x.lineTo(0,-2.4*u);x.lineWidth=.2*u;x.strokeStyle=red;x.stroke();
+  // Drehknopf (zum Drehen mit dem Stift)
+  const ky=-GH*.74;x.beginPath();x.arc(0,ky,5*u,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.35)';x.fill();x.lineWidth=.25*u;x.strokeStyle='rgba(60,90,120,.55)';x.stroke();
+  x.beginPath();x.arc(0,ky,2.6*u,-2.6,1.2);x.lineWidth=.3*u;x.stroke();
+  const ea=1.2,ex=Math.cos(ea)*2.6*u,ey=ky+Math.sin(ea)*2.6*u;x.beginPath();x.moveTo(ex+1*u,ey-.6*u);x.lineTo(ex,ey);x.lineTo(ex-.2*u,ey-1.2*u);x.stroke();
   x.setTransform(1,0,0,1,0,0);
 }
 function drawCmp(x,k,st){
@@ -1719,8 +1730,10 @@ function openPop(kind,anchor,slot){
   else if(kind==='xf'){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
+    const ic={geo:'<path d="M2 18h20L12 7z"/><path d="M8.2 18a3.8 3.8 0 017.6 0"/><path d="M5 18v-1.5M8 18v-1M16 18v-1M19 18v-1.5"/>',cmp:'<circle cx="12" cy="4.5" r="1.6"/><path d="M11.2 6L6 20.5M12.8 6L18 20.5M8.6 13.5h6.8"/>',
+      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>'};
     const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false]];
-    pop.innerHTML='<h4>Werkzeuge</h4><div class="mt">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}">${l}</button>`).join('')+'</div>';}
+    pop.innerHTML='<div class="mi">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24">${ic[a]}</svg></button>`).join('')+'</div>';}
   pop.classList.add('on');
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth;
   pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';pop.style.top=(r.bottom+8)+'px';
