@@ -228,6 +228,7 @@ body.empty #bar>*{visibility:hidden}
   <footer>
     <button class="txt" data-l="export">Sicherung speichern</button>
     <button class="txt" data-l="import">Sicherung laden</button>
+    <button class="txt" data-l="cloud">Cloud</button>
     <input type="file" id="impFile" accept=".json,application/json" hidden>
     <span id="lStore"></span>
   </footer>
@@ -335,7 +336,7 @@ function saveComposite(b){
   for(const m of lib.books.filter(m=>m.cls===b.cls)){
     const pages=b.pages.filter(p=>p._book===m.id),sig=pageSig(pages);
     if(sameSig(sig,b.refs.get(m.id)))continue;
-    b.refs.set(m.id,sig);m.modified=Date.now();m.np=pages.length;
+    b.refs.set(m.id,sig);m.modified=Date.now();m.np=pages.length;cloudSoon();
     store.set('book:'+m.id,packBook({id:m.id,pages:pages.length?pages:[{id:uid(),s:[]}]})).catch(err);
   }
   saveLib();
@@ -343,7 +344,7 @@ function saveComposite(b){
 function saveBook(b,now){
   if(!b)return;clearTimeout(bookT.get(b.id));
   if(b.composite){const f=()=>{bookT.delete(b.id);saveComposite(b)};if(now)f();else bookT.set(b.id,setTimeout(f,700));return}
-  const f=()=>{bookT.delete(b.id);const m=metaOf(b.id);if(m){m.modified=Date.now();m.np=b.pages.length;saveLib()}store.set('book:'+b.id,packBook(b)).catch(err)};
+  const f=()=>{bookT.delete(b.id);const m=metaOf(b.id);if(m){m.modified=Date.now();m.np=b.pages.length;saveLib()}store.set('book:'+b.id,packBook(b)).catch(err);cloudSoon()};
   if(now)f();else bookT.set(b.id,setTimeout(f,700));
 }
 function flushAll(){for(const [id,t] of bookT){clearTimeout(t);const o=open.get(id);if(o)saveBook(o.book,true)}storeView();saveLib(true)}
@@ -1248,7 +1249,8 @@ async function exportPDF(){
     });
     const m=B.composite?{created:Date.now(),title:'alle Stunden'}:metaOf(B.id),cl=classOf(B.composite?B.cls:m&&m.cls);
     const name=((m?new Date(m.created).toISOString().slice(0,10):'')+' '+(cl?cl.name+' ':'')+(m?m.title:'Stunde')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()+'.pdf';
-    await giveFile(doc.output('blob'),name,'application/pdf');
+    const pdfBlob=doc.output('blob');cloudPDF(pdfBlob,name,cl&&cl.name);
+    await giveFile(pdfBlob,name,'application/pdf');
   }catch(e){console.error(e);toast('PDF-Export fehlgeschlagen: '+e.message,5000)}
 }
 
@@ -1858,6 +1860,7 @@ function renderLib(){
 }
 let persisted=false;
 function storeText(){
+  const ct=cloudText();if(ct)return ct;
   if(store.mode==='mem')return'⚠ Dieser Browser erlaubt kein Speichern – nach dem Schließen ist alles weg. Bitte Sicherung speichern.';
   return persisted?'Gespeichert auf diesem Gerät (dauerhaft)':'Gespeichert auf diesem Gerät · regelmäßig eine Sicherung speichern';
 }
@@ -1901,12 +1904,13 @@ const libActs={
     const r=await ask({title:'Stunde bearbeiten',fields:[{k:'name',label:'Titel',value:M.title,ph:'z. B. Di., 15.12.2026 – Lineare Funktionen'}],ok:'Speichern',extra:'Stunde löschen',extra2:'In andere Klasse kopieren'});if(!r)return;
     if(r.extra2){await copyBook(M);return}
     if(r.extra){if(await confirmDel('„'+M.title+'“ löschen?','Die Stunde wird endgültig gelöscht.')){await delBook(M.id);saveLib();renderLib()}return}
-    if(r.name.trim()){M.title=r.name.trim();saveLib();renderLib();renderTabs()}
+    if(r.name.trim()){M.title=r.name.trim();M.modified=Date.now();saveLib();renderLib();renderTabs();cloudSoon()}
   },
   classDoc(){flushAll();openBook('class:'+lib.cls)},
   addPdf(){pdfFromLib=true;pdfPick.click()},
   export:exportBackup,
-  import(){$('impFile').click()}
+  import(){$('impFile').click()},
+  cloud(){cloudDialog()}
 };
 function nextYearName(last){
   const m=last&&last.name.match(/(\d{4})\D+(\d{2,4})/);
@@ -1979,6 +1983,199 @@ $('impFile').addEventListener('change',async e=>{
   toast(nNew+' neue und '+nUpd+' aktualisierte Stunden übernommen',4000);
 });
 
+// ===== Cloud-Abgleich (OneDrive oder Dropbox): eine Datei pro Stunde, Bilder/PDF-Seiten als eigene Dateien =====
+// Ordner in der Cloud: lib.json (Schuljahre, Klassen, Stundenliste) · books/<id>.json · media/<hash>.jpg|png · PDF/<Klasse>/<Stunde>.pdf
+const CLIENT={onedrive:'',dropbox:''};          // Client-IDs der App-Registrierungen
+const REDIR=location.origin+location.pathname;
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
+let cloud={prov:null,tok:null,base:null,media:{},rev:null,last:0,err:''};
+class CloudConflict extends Error{}
+class CloudAuth extends Error{}
+const PROV={
+  onedrive:{name:'OneDrive',
+    auth:'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize',token:'https://login.microsoftonline.com/consumers/oauth2/v2.0/token',
+    scope:'Files.ReadWrite.AppFolder offline_access',extra:{},
+    u:p=>'https://graph.microsoft.com/v1.0/me/drive/special/approot:/'+p.split('/').map(encodeURIComponent).join('/'),
+    async get(p){const r=await cfetch(this.u(p));if(r.status===404)return null;if(!r.ok)throw new Error('OneDrive '+r.status);const m=await r.json();
+      const d=await fetch(m['@microsoft.graph.downloadUrl']);if(!d.ok)throw new Error('OneDrive Download '+d.status);return{blob:await d.blob(),rev:m.eTag}},
+    async put(p,blob,rev){
+      if(blob.size>3.5e6){const s=await cfetch(this.u(p)+':/createUploadSession',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'replace'}})});
+        if(!s.ok)throw new Error('OneDrive '+s.status);const {uploadUrl}=await s.json();let o=0,res;const C=320*1024*10;
+        while(o<blob.size){const e=Math.min(blob.size,o+C);res=await fetch(uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes ${o}-${e-1}/${blob.size}`},body:blob.slice(o,e)});if(!res.ok&&res.status!==202)throw new Error('OneDrive Upload '+res.status);o=e}
+        return(await res.json()).eTag}
+      const h={'Content-Type':'application/octet-stream'};if(rev)h['If-Match']=rev;else if(rev===null)h['If-None-Match']='*';
+      const r=await cfetch(this.u(p)+':/content',{method:'PUT',headers:h,body:blob});
+      if(r.status===412||r.status===409)throw new CloudConflict();if(!r.ok)throw new Error('OneDrive '+r.status);return(await r.json()).eTag},
+    async del(p){const r=await cfetch(this.u(p),{method:'DELETE'});if(!r.ok&&r.status!==404)throw new Error('OneDrive '+r.status)}},
+  dropbox:{name:'Dropbox',
+    auth:'https://www.dropbox.com/oauth2/authorize',token:'https://api.dropboxapi.com/oauth2/token',scope:'',extra:{token_access_type:'offline'},
+    arg:o=>JSON.stringify(o).replace(/[\u007f-￿]/g,c=>'\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4)),
+    async get(p){const r=await cfetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{'Dropbox-API-Arg':this.arg({path:'/'+p})}});
+      if(r.status===409)return null;if(!r.ok)throw new Error('Dropbox '+r.status);const m=JSON.parse(r.headers.get('Dropbox-API-Result')||'{}');return{blob:await r.blob(),rev:m.rev}},
+    async put(p,blob,rev){const mode=rev?{'.tag':'update',update:rev}:rev===null?{'.tag':'add'}:{'.tag':'overwrite'};
+      const r=await cfetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','Dropbox-API-Arg':this.arg({path:'/'+p,mode,mute:true,autorename:false})},body:blob});
+      if(r.status===409)throw new CloudConflict();if(!r.ok)throw new Error('Dropbox '+r.status);return(await r.json()).rev},
+    async del(p){const r=await cfetch('https://api.dropboxapi.com/2/files/delete_v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'/'+p})});if(!r.ok&&r.status!==409)throw new Error('Dropbox '+r.status)}},
+};
+// Test-Anbieter (nur wenn eine Testumgebung window.__hnFakeCloud bereitstellt)
+if(window.__hnFakeCloud)PROV.fake={name:'Testwolke',fake:true,
+  async get(p){const r=await window.__hnFakeCloud('get',p);return r?{blob:new Blob([Uint8Array.from(atob(r.b),c=>c.charCodeAt(0))]),rev:r.rev}:null},
+  async put(p,blob,rev){const b=b64u(await blob.arrayBuffer()).replace(/-/g,'+').replace(/_/g,'/');const r=await window.__hnFakeCloud('put',p,b+'='.repeat((4-b.length%4)%4),rev===undefined?'*':rev);if(r==='conflict')throw new CloudConflict();return r},
+  async del(p){await window.__hnFakeCloud('del',p)}};
+const P_=()=>PROV[cloud.prov];
+async function saveCloud(){await store.set('cloud',{prov:cloud.prov,tok:cloud.tok,base:cloud.base,media:cloud.media,rev:cloud.rev,last:cloud.last}).catch(()=>{})}
+async function cfetch(url,o={},retry=true){
+  if(!cloud.tok)throw new CloudAuth();
+  if(cloud.tok.exp&&Date.now()>cloud.tok.exp-60e3)await refreshTok();
+  const r=await fetch(url,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+cloud.tok.at}});
+  if(r.status===401&&retry){await refreshTok();return cfetch(url,o,false)}
+  return r;
+}
+async function tokReq(body){
+  const p=P_(),r=await fetch(p.token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:CLIENT[cloud.prov],...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw new CloudAuth(j.error_description||j.error||('Anmeldung '+r.status));
+  cloud.tok={at:j.access_token,rt:j.refresh_token||(cloud.tok&&cloud.tok.rt),exp:Date.now()+(+j.expires_in||3600)*1000};await saveCloud();
+}
+async function refreshTok(){if(!cloud.tok||!cloud.tok.rt)throw new CloudAuth();try{await tokReq({grant_type:'refresh_token',refresh_token:cloud.tok.rt,...(P_().scope?{scope:P_().scope}:{})})}catch(e){cloud.tok=null;await saveCloud();throw new CloudAuth()}}
+async function cloudLogin(prov){
+  if(PROV[prov].fake){if(cloud.prov!==prov){cloud.base=null;cloud.media={}}cloud.prov=prov;cloud.tok={at:'x',rt:'x',exp:Date.now()+864e5};await saveCloud();return cloudSync()}
+  if(!CLIENT[prov]){toast(PROV[prov].name+' ist noch nicht eingerichtet (Client-ID fehlt).',4500);return}
+  flushAll();
+  const ver=rnd(48),st=rnd(16),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
+  localStorage.setItem('hn-oauth',JSON.stringify({ver,st,prov}));
+  const p=PROV[prov],q=new URLSearchParams({client_id:CLIENT[prov],response_type:'code',redirect_uri:REDIR,code_challenge:ch,code_challenge_method:'S256',state:st,...(p.scope?{scope:p.scope}:{}),...p.extra});
+  location.href=p.auth+'?'+q;
+}
+async function cloudCallback(){
+  const u=new URL(location.href),code=u.searchParams.get('code'),st=u.searchParams.get('state'),e=u.searchParams.get('error');
+  if(!code&&!e)return false;
+  history.replaceState(null,'',REDIR);
+  const s=JSON.parse(localStorage.getItem('hn-oauth')||'null');localStorage.removeItem('hn-oauth');
+  if(e||!s||s.st!==st){toast('Anmeldung abgebrochen.',3500);return true}
+  if(cloud.prov!==s.prov){cloud.base=null;cloud.media={};cloud.rev=null}
+  cloud.prov=s.prov;
+  try{await tokReq({grant_type:'authorization_code',code,redirect_uri:REDIR,code_verifier:s.ver});toast('Mit '+P_().name+' verbunden',3000)}catch(x){toast('Anmeldung fehlgeschlagen: '+x.message,5000)}
+  return true;
+}
+// --- Medien: data-URLs als eigene Dateien ---
+async function blobToURL(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
+async function mediaOut(src){
+  if(typeof src!=='string'||!src.startsWith('data:image/'))return src;
+  const blob=await (await fetch(src)).blob(),h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const name=h+(blob.type==='image/png'?'.png':'.jpg');
+  if(!cloud.media[name]){await P_().put('media/'+name,blob);cloud.media[name]=1;await store.set('media:'+name,src).catch(()=>{})}
+  return'media:'+name;
+}
+async function mediaIn(ref){
+  if(typeof ref!=='string'||!ref.startsWith('media:'))return ref;
+  const name=ref.slice(6);let u=await store.get('media:'+name).catch(()=>null);
+  if(!u){const r=await P_().get('media/'+name);if(!r)return null;u=await blobToURL(r.blob.type?r.blob:new Blob([r.blob],{type:name.endsWith('.png')?'image/png':'image/jpeg'}));
+    if(!u.startsWith('data:image/'))u='data:'+(name.endsWith('.png')?'image/png':'image/jpeg')+u.slice(u.indexOf(';'));await store.set('media:'+name,u).catch(()=>{});cloud.media[name]=1}
+  return u;
+}
+async function mapMedia(d,f){for(const p of d.pages||[]){if(p.bg)p.bg.src=await f(p.bg.src);for(const m of p.img||[])m.src=await f(m.src);for(const a of p.app||[])if(a.snap)a.snap=await f(a.snap)}return d}
+async function localBook(id){const o=open.get(id);return o&&!o.book.composite?packBook(o.book):await store.get('book:'+id).catch(()=>null)}
+async function upBook(m){const d=await localBook(m.id);if(!d)return;const c=JSON.parse(JSON.stringify(d));await mapMedia(c,mediaOut);
+  await P_().put('books/'+m.id+'.json',new Blob([JSON.stringify(c)],{type:'application/json'}))}
+async function downBook(id){const r=await P_().get('books/'+id+'.json');if(!r)return null;const d=JSON.parse(await r.blob.text());await mapMedia(d,mediaIn);return d}
+const metaKeys=m=>({id:m.id,title:m.title,cls:m.cls,created:m.created,modified:m.modified,np:m.np});
+function mergeTree(L,R,Bs){   // Schuljahre/Klassen: 3-Wege-Abgleich nach id
+  const out=[],bm=new Map((Bs||[]).map(x=>[x.id,x])),rm=new Map(R.map(x=>[x.id,x])),seen=new Set();
+  for(const l of L){seen.add(l.id);const r=rm.get(l.id),b=bm.get(l.id);
+    if(!r){if(!b)out.push(l);continue}              // neu hier: behalten · dort gelöscht: weg
+    const n={...l,name:b&&l.name===b.name?r.name:l.name};if(l.classes||r.classes)n.classes=mergeTree(l.classes||[],r.classes||[],b&&b.classes);out.push(n)}
+  for(const r of R)if(!seen.has(r.id)&&!bm.has(r.id))out.push(r);   // neu dort · hier gelöscht: weg
+  return out;
+}
+let syncing=null,syncT=0;
+function cloudSoon(ms=20000){if(!cloud.tok)return;clearTimeout(syncT);syncT=setTimeout(()=>cloudSync(),ms)}
+async function cloudSync(quiet=true){
+  if(!cloud.prov||!cloud.tok)return;
+  if(syncing)return syncing;
+  syncing=(async()=>{for(let k=0;k<3;k++){try{await syncOnce();cloud.err='';return true}catch(e){if(e instanceof CloudConflict)continue;
+      cloud.err=e instanceof CloudAuth?'auth':String(e.message||e);if(e instanceof CloudAuth)toast('Cloud-Anmeldung abgelaufen – in der Bibliothek unter „Cloud“ neu anmelden.',5000);else if(!quiet)toast('Abgleich fehlgeschlagen: '+cloud.err,5000);console.warn(e);return false}}})()
+    .finally(()=>{syncing=null;clearTimeout(syncT);syncT=setTimeout(()=>cloudSync(),180000);if(libEl.classList.contains('on'))$('lStore').textContent=storeText()});
+  return syncing;
+}
+async function syncOnce(){
+  flushAll();
+  const p=P_(),rr=await p.get('lib.json'),R=rr?JSON.parse(await rr.blob.text()):{v:1,years:[],books:[]};
+  const base=cloud.base||{years:null,books:{}},bb=base.books||{};
+  // Struktur: gleichnamige, auf beiden Geräten getrennt angelegte Schuljahre/Klassen zusammenlegen
+  const inBase=(arr,id)=>(arr||[]).some(x=>x.id===id);
+  for(const ry of R.years||[]){if(lib.years.some(y=>y.id===ry.id))continue;
+    const ly=lib.years.find(y=>y.name===ry.name&&!(R.years||[]).some(z=>z.id===y.id)&&!inBase(base.years,y.id));
+    if(ly){if(lib.year===ly.id)lib.year=ry.id;ly.id=ry.id}}
+  for(const ry of R.years||[]){const ly=lib.years.find(y=>y.id===ry.id);if(!ly)continue;const by=(base.years||[]).find(y=>y.id===ry.id);
+    for(const rc of ry.classes||[]){if(ly.classes.some(c=>c.id===rc.id))continue;
+      const lc=ly.classes.find(c=>c.name===rc.name&&!(ry.classes||[]).some(z=>z.id===c.id)&&!inBase(by&&by.classes,c.id));
+      if(lc){const o=lc.id;for(const m of lib.books)if(m.cls===o)m.cls=rc.id;if(lib.cls===o)lib.cls=rc.id;
+        lib.tabs=lib.tabs.map(t=>t==='class:'+o?'class:'+rc.id:t);if(lib.active==='class:'+o)lib.active='class:'+rc.id;
+        for(const [k,ob] of [...open])if(k==='class:'+o){open.delete(k);ob.book.id='class:'+rc.id;ob.book.cls=rc.id;open.set(ob.book.id,ob)}
+        lc.id=rc.id}}}
+  const years=mergeTree(lib.years,R.years||[],base.years);
+  // Stunden
+  const Lm=new Map(lib.books.map(m=>[m.id,m])),Rm=new Map((R.books||[]).map(m=>[m.id,m])),ids=new Set([...Lm.keys(),...Rm.keys()]);
+  const books=[],nb={},changedOpen=new Set();let nUp=0,nDown=0,nDel=0,nConf=0;
+  for(const id of ids){
+    const L=Lm.get(id),Rb=Rm.get(id),b=bb[id];
+    const lc=L&&(!b||L.modified>b),rc=Rb&&(!b||Rb.modified>b);
+    if(L&&Rb){
+      if(L.modified===Rb.modified){books.push(metaKeys(L));nb[id]=L.modified;continue}
+      if(lc&&!rc||(!b&&L.modified>Rb.modified)){await upBook(L);nUp++;books.push(metaKeys(L));nb[id]=L.modified;continue}
+      if(lc&&rc&&b){ // beide geändert: Fremdes übernehmen, eigenes als Kopie behalten
+        const mine=await localBook(id),cid=uid();await store.set('book:'+cid,{...mine,id:cid});
+        const cm={...metaKeys(L),id:cid,title:L.title+' (Konflikt, dieses Gerät)',modified:Date.now()};lib.books.push(cm);await upBook(cm);books.push(metaKeys(cm));nb[cid]=cm.modified;nConf++}
+      const d=await downBook(id);if(d){await store.set('book:'+id,d);Object.assign(L,metaKeys(Rb));changedOpen.add(id);nDown++}
+      books.push(metaKeys(Rb));nb[id]=Rb.modified;continue;
+    }
+    if(L){if(b&&!lc){await delBook(id);nDel++;continue}       // in der Cloud gelöscht
+      await upBook(L);nUp++;books.push(metaKeys(L));nb[id]=L.modified;continue}
+    if(Rb){if(b&&!rc){await p.del('books/'+id+'.json').catch(()=>{});continue}   // hier gelöscht
+      const d=await downBook(id);if(!d)continue;await store.set('book:'+id,d);lib.books.push(metaKeys(Rb));nDown++;books.push(metaKeys(Rb));nb[id]=Rb.modified}
+  }
+  lib.books=lib.books.filter(m=>books.some(x=>x.id===m.id));
+  const same=JSON.stringify(years)===JSON.stringify(R.years||[])&&JSON.stringify(books)===JSON.stringify(R.books||[]);
+  let rev=rr?rr.rev:null;
+  if(!same)rev=await p.put('lib.json',new Blob([JSON.stringify({v:1,saved:new Date().toISOString(),years,books})],{type:'application/json'}),rr?rr.rev:null);
+  lib.years=years;
+  if(!lib.years.length)lib.years.push({id:uid(),name:schoolYearName(),classes:[]});
+  if(!lib.years.some(y=>y.id===lib.year))lib.year=lib.years[0].id;
+  if(lib.cls&&!classOf(lib.cls))lib.cls=null;
+  cloud.base={years:JSON.parse(JSON.stringify(years)),books:nb};cloud.rev=rev;cloud.last=Date.now();await saveCloud();
+  // geöffnete Stunden auffrischen
+  for(const id of changedOpen){const o=open.get(id);if(o&&!o.book.composite){o.book=unpackBook(await store.get('book:'+id));o.book.id=id;o.undo=[];o.redo=[];if(B&&B.id===id){B=o.book;sel=null;shSel=null;clampView();draw(7)}}
+    const m=metaOf(id),cd=m&&'class:'+m.cls,oc=cd&&open.get(cd);if(oc){oc.book=await loadClassDoc(cd);oc.undo=[];oc.redo=[];if(B&&B.id===cd){B=oc.book;T=oc;sel=null;shSel=null;clampView();draw(7)}}}
+  if(B&&!open.has(B.id)){B=null}
+  lib.tabs=lib.tabs.filter(id=>metaOf(id)||isClassDoc(id));
+  saveLib(true);renderTabs();buttons();if(libEl.classList.contains('on'))renderLib();refreshPanel&&refreshPanel(true);
+  if(nDown||nConf||nDel)toast('Abgeglichen: '+[nDown&&nDown+' geladen',nUp&&nUp+' hochgeladen',nDel&&nDel+' gelöscht',nConf&&nConf+' Konflikt-Kopie'].filter(Boolean).join(', '),3500);
+}
+async function cloudPDF(blob,name,cls){if(!cloud.tok)return;try{await P_().put('PDF/'+(cls?cls.replace(/[\\/:*?"<>|]+/g,'-')+'/':'')+name,blob);toast('PDF auch in '+P_().name+' abgelegt',2500)}catch(e){console.warn(e)}}
+async function cloudInit(){
+  const s=await store.get('cloud').catch(()=>null);if(s)Object.assign(cloud,s);
+  if(await cloudCallback()){}
+  if(cloud.prov&&cloud.tok)cloudSync();
+}
+function cloudText(){
+  if(!cloud.prov||!PROV[cloud.prov])return'';
+  const n=P_().name;if(!cloud.tok)return n+': Anmeldung abgelaufen';
+  if(cloud.err)return n+': Fehler beim Abgleich';
+  return cloud.last?n+' · abgeglichen '+new Date(cloud.last).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):n+' · verbunden';
+}
+async function cloudDialog(){
+  const avail=Object.keys(PROV).filter(k=>PROV[k].fake||CLIENT[k]);
+  if(cloud.prov&&cloud.tok){
+    const r=await ask({title:'Cloud: '+P_().name,text:cloudText()+'. Die App gleicht beim Öffnen und alle paar Minuten ab. Exportierte PDFs landen im Ordner „PDF“.',ok:'Jetzt abgleichen',extra:'Trennen'});
+    if(!r)return;if(r.extra){cloud={prov:null,tok:null,base:null,media:{},rev:null,last:0,err:''};await saveCloud();renderLib();toast('Cloud getrennt. Deine Notizen bleiben auf diesem Gerät.',3500);return}
+    const ok=await cloudSync(false);if(ok)toast('Abgleich fertig',2000);renderLib();return}
+  if(cloud.prov&&!cloud.tok&&avail.includes(cloud.prov)){return cloudLogin(cloud.prov)}
+  if(!avail.length){toast('Die Cloud-Anbindung ist noch nicht eingerichtet.',4000);return}
+  const r=await ask({title:'Mit der Cloud abgleichen',text:'Jede Stunde wird als eigene Datei im App-Ordner gespeichert. Auf jedem Gerät mit demselben Konto anmelden, dann gleicht die App automatisch ab.',fields:[{k:'p',type:'radio',opts:Object.fromEntries(avail.map(k=>[k,PROV[k].name])),value:avail[0]}],ok:'Anmelden'});
+  if(r&&r.p)cloudLogin(r.p);
+}
+
 // ===== Dialog =====
 let dlgOpen=false;
 function ask({title,text,fields=[],ok='OK',danger=false,extra,extra2}){
@@ -2008,11 +2205,11 @@ let hintT=setTimeout(hideHint,9000);
 function hideHint(){hint.classList.add('off')}
 function toast(m,ms=2600){hint.textContent=m;hint.classList.remove('off');clearTimeout(hintT);hintT=setTimeout(hideHint,ms)}
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll();cloudSoon(0)}else if(cloud.tok&&Date.now()-cloud.last>60000)cloudSync()});
 document.addEventListener('fullscreenchange',()=>buttons());document.addEventListener('webkitfullscreenchange',()=>buttons());
 window.addEventListener('pagehide',flushAll);
 
-window.__hn={tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
+window.__hn={sync:()=>cloudSync(false),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Start =====
@@ -2026,6 +2223,7 @@ if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===windo
   buttons();resize();
   const a=lib.active&&lib.tabs.includes(lib.active)?lib.active:lib.tabs[0];
   if(a)await activate(a);else{renderTabs();showLib()}
+  cloudInit();
   if(store.mode==='mem')toast('Achtung: Dieser Browser erlaubt kein Speichern. Bitte Sicherung speichern.',6000);
 })();
 }
