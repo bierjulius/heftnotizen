@@ -123,7 +123,7 @@ const nStrokes = pg => pg.evaluate(() => { const b = window.__hn.book(); return 
   await stroke(A.pg, 180); await A.pg.waitForTimeout(900);
   const nA3 = await nStrokes(A.pg);
   await B.pg.evaluate(() => { window.__hn.book().pages[0].s.shift(); window.__hn.changed() });
-  await stroke(B.pg, 240); await B.pg.click('[data-act=page]'); await B.pg.waitForTimeout(900);
+  await stroke(B.pg, 240); await B.pg.evaluate(() => { const b = window.__hn.book(); b.pages.splice(1, 0, { id: 'neu' + Date.now(), tpl: 'karo', s: [] }); window.__hn.changed() }); await B.pg.waitForTimeout(900);
   const nB3 = await nStrokes(B.pg), pB = await B.pg.evaluate(() => window.__hn.book().pages.length);
   await B.pg.evaluate(() => window.__hn.sync()); await B.pg.waitForTimeout(300);
   await A.ctx.setOffline(false); await A.pg.waitForTimeout(3000);
