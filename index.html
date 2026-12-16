@@ -1109,10 +1109,11 @@ function recognize(p){
 let shSel=null;
 // Glatte Kurve (Catmull-Rom) durch Kontrollpunkte
 // 3-Punkte-Spline = Sinusbogen: Anfang, Scheitel, Ende; der Scheitel darf seitlich verschoben sein
-function sinePts(v){const [ax,ay,mx,my,bx,by]=v,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1,L=Math.sqrt(L2),ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
-  const tm=Math.min(.95,Math.max(.05,((mx-ax)*dx+(my-ay)*dy)/L2)),h=(mx-ax)*nx+(my-ay)*ny,N=Math.max(24,Math.round(L/(2*MM))),r=[];
-  for(let i=0;i<=N;i++){const t=i/N,s=t<tm?t/tm*.5:.5+(t-tm)/(1-tm)*.5,o=h*Math.sin(Math.PI*s);r.push(ax+dx*t+nx*o,ay+dy*t+ny*o,.5)}return r}
-const splPts=v=>{if(v.length!==6)return crPts(v);const dx=v[4]-v[0],dy=v[5]-v[1],t=((v[2]-v[0])*dx+(v[3]-v[1])*dy)/(dx*dx+dy*dy||1);return t>.04&&t<.96?sinePts(v):crPts(v)};   // Scheitel außerhalb: glatter Spline, damit er auf dem Punkt liegt
+function sinePts(v){const [ax,ay,mx,my,bx,by]=v,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1,L=Math.sqrt(L2),nx=-dy/L,ny=dx/L;
+  // Höhe als Sinus, Lage entlang der Sehne als glatte Verzerrung: x(½)=Scheitel – stetig auch, wenn der Scheitel über ein Ende hinaus gezogen wird
+  const tm=((mx-ax)*dx+(my-ay)*dy)/L2,h=(mx-ax)*nx+(my-ay)*ny,k=2*tm-.5,N=Math.max(24,Math.round(L*(1+Math.abs(tm-.5))/(2*MM))),r=[];
+  for(let i=0;i<=N;i++){const s=i/N,t=2*s*(1-s)*k+s*s,o=h*Math.sin(Math.PI*s);r.push(ax+dx*t+nx*o,ay+dy*t+ny*o,.5)}return r}
+const splPts=v=>v.length===6?sinePts(v):crPts(v);
 function crPts(v){const P=[];for(let i=0;i<v.length;i+=2)P.push([v[i],v[i+1]]);const n=P.length,r=[];
   for(let i=0;i<n-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(n-1,i+2)],L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),m=Math.max(4,Math.ceil(L/1.5));
     for(let k=i?1:0;k<=m;k++){const t=k/m,t2=t*t,t3=t2*t;
@@ -2741,8 +2742,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v37';
-const APP_VER='1.2.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v38';
+const APP_VER='1.2.1';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
