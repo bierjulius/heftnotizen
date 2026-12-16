@@ -68,7 +68,7 @@ const nStrokes = pg => pg.evaluate(() => { const b = window.__hn.book(); return 
   ok(await badge(A.pg) === 'ok', 'A nach Anmeldung: ' + await badge(A.pg));
   // Bild einfügen
   await A.pg.evaluate(() => document.querySelectorAll('input[type=file]').forEach((e, i) => e.dataset.i = i));
-  const inputs = await A.pg.$$('input[type=file][accept="image/*"]');
+  const inputs = await A.pg.$$('input[type=file][accept^="image/"]');
   await inputs[0].setInputFiles(process.argv[3]); await A.pg.waitForTimeout(800);
   await stroke(A.pg);
   ok(['wait', 'busy'].includes(await badge(A.pg)), 'A nach Strich: wartet (' + await badge(A.pg) + ')');
