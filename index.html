@@ -9,6 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heftnotizen">
 <meta name="theme-color" content="#f7f7f5">
 <meta name="claude:search" content="Ein Notizprogramm für den Matheunterricht, das im Browser läuft: karierte Heftseiten im echten A4-Maßstab mit 5-mm-Kästchen und Randlinie. Notizbücher sind nach Schuljahr und Klasse sortiert, geöffnete Notizbücher liegen in Tabs. Stift, Textmarker, Radierer (ganzer Strich oder präzise) und Lasso zum Verschieben, Seitenübersicht, Sicherung als Datei. Ähnlich wie GoodNotes oder ein digitales Tafelbild.">
@@ -30,6 +31,12 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 <style>
 #tabs{display:flex;align-items:stretch;gap:2px;height:42px;padding:4px 6px 0;background:var(--bar2);overflow-x:auto;scrollbar-width:none;flex:none;touch-action:pan-x}
 #tabs::-webkit-scrollbar{display:none}
+@media (display-mode: standalone){
+  #tabs{--bar2:#2a2e35;background:#2a2e35;padding-left:150px;padding-right:112px;color:#e8ebef}
+  #tabs>button{color:#e8ebef}
+  .tab{color:#aab2bd}.tab.on{color:var(--ink)}
+  #tabs>#cloudB{background:#2a2e35;color:#e8ebef}
+}
 #tabs>button{height:38px;width:44px}
 .tab{display:flex;align-items:center;flex:none;max-width:240px;height:38px;border-radius:10px 10px 0 0;color:var(--mut)}
 .tab.on{background:var(--bar);color:var(--ink)}
@@ -92,7 +99,7 @@ body.empty #bar>*{visibility:hidden}
   <div class="grp end">
     <button data-act="fit" aria-label="Volle Heftbreite" title="Volle Heftbreite"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/></svg></button>
     <button data-act="page" aria-label="Neue Seite dahinter" title="Neue Seite hinter der aktuellen"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7"/><path d="M8.5 13.5h7"/></svg></button>
-    <button data-act="fs" aria-label="Vollbild" title="Vollbild ein/aus"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    
     <button data-act="panel" aria-label="Seitenübersicht" title="Seitenübersicht"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg></button>
   </div>
   <span id="info"></span>
@@ -162,7 +169,7 @@ body.empty #bar>*{visibility:hidden}
   </div>
   <aside id="pages" aria-label="Seitenübersicht"></aside>
 </main>
-<div id="hint" role="status">Stift schreibt · Finger scrollen und zoomen · Am Strichende halten = gerade Linie · Zwei Finger doppelt tippen = volle Breite</div>
+<div id="hint" role="status" class="off"></div>
 
 <style>
 #lib{position:fixed;inset:0;z-index:20;background:var(--desk);display:none;flex-direction:column}
@@ -522,7 +529,7 @@ function drawInk(){
 }
 function drawLive(){
   const x=xl;clear(x,cv[2]);if(!B)return;
-  drawTools(x);drawLasers(x);drawShSel(x);drawXf(x);
+  drawTools(x);drawLasers(x);drawShSel(x);drawXf(x);drawOver(x);setT(x);
   if(sel){
     let dx=act&&act.k==='move'?act.dx:0,dy=act&&act.k==='move'?act.dy:0;
     if((dx||dy)&&sel.items.some(i=>i.s.g)){dx=Math.round(dx/K)*K;dy=Math.round(dy/K)*K}
@@ -1219,20 +1226,23 @@ function paintImg(x,im){const e=imgEl(im);x.save();x.translate(im.x+im.w/2,im.y+
 const imC=im=>({x:im.x+im.w/2,y:im.y+im.h/2});
 function imPt(im,lx,ly){const c=imC(im),p=rot(lx,ly,im.r||0);return{x:c.x+p.x,y:c.y+p.y}}
 function imBox(im,t){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const p=imPt(im,u*im.w/2,v*im.h/2);a=Math.min(a,p.x);c=Math.max(c,p.x);b=Math.min(b,p.y);d=Math.max(d,p.y)}return[a,b+t,c,d+t]}
-const imgPick=document.createElement('input');imgPick.type='file';imgPick.accept='image/*';imgPick.hidden=true;document.body.appendChild(imgPick);
+const imgPick=document.createElement('input');imgPick.type='file';imgPick.accept='image/*,application/pdf,.pdf';imgPick.hidden=true;document.body.appendChild(imgPick);
 let imgPickCb=null;imgPick.addEventListener('change',()=>{const f=imgPick.files[0];imgPick.value='';const cb=imgPickCb;imgPickCb=null;if(f)(cb||insertImage)(f)});
 async function insertImage(file){
   if(!B)return;
+  if(file.type==='application/pdf'||/\.pdf$/i.test(file.name))return pdfAsImage(file);
   let bmp;try{bmp=await new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{res(i)};i.onerror=rej;i.src=u})}catch(_){toast('Das Bild konnte nicht gelesen werden.',3500);return}
   const mx=1600,sc=Math.min(1,mx/Math.max(bmp.naturalWidth,bmp.naturalHeight));
   const cw=Math.round(bmp.naturalWidth*sc),ch=Math.round(bmp.naturalHeight*sc),c=document.createElement('canvas');c.width=cw;c.height=ch;
   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.drawImage(bmp,0,0,cw,ch);URL.revokeObjectURL(bmp.src);
-  const src=c.toDataURL(file.type==='image/png'?'image/png':'image/jpeg',.85);
+  placeImg(c.toDataURL(file.type==='image/png'?'image/png':'image/jpeg',.85),cw,ch);
+}
+function placeImg(src,cw,ch,msg){
   const pi=curPage(),top=pageTop(pi),vc=toC(W/2,H/2);
   let w=Math.min(PW*.7,W/view.z*.6),h=w*ch/cw;if(h>PH*.6){h=PH*.6;w=h*cw/ch}
   const im={id:uid(),src,x:Math.max(0,vc.x-w/2),y:Math.max(0,vc.y-top-h/2),w,h};
   pushUndo();const pg=B.pages[pi];pg.img=(pg.img||[]).concat([im]);changed();
-  tool='lasso';selImg(pi,im);buttons();toast('Bild eingefügt – ziehen zum Verschieben, Ecke zum Vergrößern',3500);
+  tool='lasso';selImg(pi,im);buttons();toast(msg||'Bild eingefügt – ziehen zum Verschieben, Ecke zum Vergrößern',3500);
 }
 function selImg(pi,im){sel={items:[],img:{pi,im},box:imBox(im,pageTop(pi))};draw(4)}
 function hitImg(c){
@@ -1310,14 +1320,27 @@ async function exportPDF(){
 const pdfPick=document.createElement('input');pdfPick.type='file';pdfPick.accept='application/pdf,.pdf';pdfPick.hidden=true;document.body.appendChild(pdfPick);
 pdfPick.addEventListener('change',()=>{const f=pdfPick.files[0];pdfPick.value='';if(f)importPDF(f)});
 let pdfjsLib=null,pdfFromLib=false;
+async function loadPdfJs(){if(!pdfjsLib){pdfjsLib=await import(new URL('lib/pdf.min.mjs',location.href).href);pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.mjs',location.href).href}return pdfjsLib}
+async function pdfAsImage(file){
+  if(!B)return;
+  try{await loadPdfJs();const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let n=1;
+    if(pdf.numPages>1){const r=await ask({title:'Das PDF hat '+pdf.numPages+' Seiten',text:'Als Bild wird nur eine Seite in die aktuelle Heftseite eingefügt. Für alle Seiten wähle beim PDF-Import „Hinter der aktuellen Seite einfügen“.',fields:[{k:'p',label:'Welche Seite?',value:'1'}],ok:'Einfügen'});
+      if(!r)return;n=Math.min(pdf.numPages,Math.max(1,parseInt(r.p,10)||1))}
+    const p=await pdf.getPage(n),v0=p.getViewport({scale:1}),sc=1800/Math.max(v0.width,v0.height),v=p.getViewport({scale:sc});
+    const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+    await p.render({canvasContext:g,viewport:v}).promise;p.cleanup();
+    placeImg(c.toDataURL('image/jpeg',.88),c.width,c.height,'PDF-Seite '+n+' als Bild eingefügt – ziehen zum Verschieben, Ecke zum Vergrößern');
+  }catch(e){console.error(e);toast('PDF konnte nicht gelesen werden: '+e.message,5000)}
+}
 async function importPDF(file){
-  const opts={here:'Hinter der aktuellen Seite einfügen',new:'Als neue Stunde'},fl=pdfFromLib;pdfFromLib=false;
+  const opts={here:'Hinter der aktuellen Seite einfügen',img:'Als Bild in die aktuelle Seite',new:'Als neue Stunde'},fl=pdfFromLib;pdfFromLib=false;
   const r=fl?{w:'new'}:await ask({title:'PDF importieren',text:'„'+file.name+'“: Jede PDF-Seite wird zu einer Heftseite, auf der du schreiben kannst.',fields:[{k:'w',type:'radio',opts:B?opts:{new:opts.new},value:B?'here':'new'}],ok:'Importieren'});
   if(!r)return;
+  if(r.w==='img')return pdfAsImage(file);
   if(r.w==='new'&&!lib.cls){toast('Wähle zuerst in der Bibliothek eine Klasse.',4000);showLib();return}
   toast('PDF wird gelesen …',60000);
   try{
-    if(!pdfjsLib){pdfjsLib=await import(new URL('lib/pdf.min.mjs',location.href).href);pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.mjs',location.href).href}
+    await loadPdfJs();
     const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
     const n=Math.min(pdf.numPages,60),pages=[];
     for(let i=1;i<=n;i++){
@@ -1621,6 +1644,12 @@ function finish(){
 }
 
 // Finger-Gesten
+const OVER=110;
+function addPageEnd(){const n=B.pages.length,l=B.pages[n-1];pushUndo();B.pages=B.pages.concat([{id:uid(),tpl:l.tpl==='blank'&&l.bg?'karo':l.tpl,...(l._book?{_book:l._book}:{}),s:[]}]);changed();goPage(n);toast('Seite '+(n+1)+' angefügt')}
+function drawOver(x){if(!gest||!gest.over)return;const p=Math.min(1,gest.over/OVER),t=p>=1?'Loslassen: neue Seite':'Weiterziehen für neue Seite';
+  x.setTransform(DPR,0,0,DPR,0,0);x.font='600 14px system-ui,sans-serif';const w=x.measureText(t).width+44,cx=W/2,cy=H-96-Math.min(gest.over,OVER)*.25;
+  x.globalAlpha=.4+.6*p;x.fillStyle=p>=1?'#1f5fe0':'rgba(22,24,28,.85)';x.beginPath();x.roundRect?x.roundRect(cx-w/2,cy-18,w,36,18):x.rect(cx-w/2,cy-18,w,36);x.fill();
+  x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText('＋ '+t,cx,cy);x.globalAlpha=1}
 function gStart(){
   const P=[...touches.values()],c=cen(P);
   if(!tap)tap={t:performance.now(),n:0,mv:false,p:c};
@@ -1633,7 +1662,8 @@ function gMove(){
   const P=[...touches.values()],c=cen(P),g=gest;
   let z=g.v.z;if(P.length>1&&g.d>0)z=clampZ(g.v.z*dist(P[0],P[1])/g.d);
   const ax=g.v.x+g.c.sx/g.v.z,ay=g.v.y+g.c.sy/g.v.z;
-  view.z=z;view.x=ax-c.sx/z;view.y=ay-c.sy/z;clampView();
+  view.z=z;view.x=ax-c.sx/z;view.y=ay-c.sy/z;const want=view.y;clampView();
+  {const my=Math.max(0,contentH()-H/view.z);g.over=P.length===1&&want>my&&!B.composite?(want-my)*view.z:0}
   if(dist(c,g.c)>10||(P.length>1&&Math.abs(dist(P[0],P[1])-g.d)>10))tap.mv=true;
   const t=performance.now(),dt=t-lastC.t;
   if(dt>0){vel.x=vel.x*.7+(c.sx-lastC.sx)/dt*.3;vel.y=vel.y*.7+(c.sy-lastC.sy)/dt*.3}
@@ -1642,6 +1672,7 @@ function gMove(){
 }
 function gEnd(){
   const t=performance.now();
+  if(gest&&gest.over>=OVER){gest=null;tap=null;addPageEnd();draw(7);return}
   if(tap&&tap.n===1&&!tap.mv&&t-tap.t<300&&tap.p){const c=toC(tap.p.sx,tap.p.sy);shapeTap(c)}
   else if(tap&&tap.n===2&&!tap.mv&&t-tap.t<350){if(t-lastTap<500){fit();lastTap=0}else lastTap=t}
   else if(gest&&lastC&&t-lastC.t<80&&Math.hypot(vel.x,vel.y)>.15)glide(vel.x,vel.y);
@@ -1798,7 +1829,6 @@ function buttons(){
   on('[data-col]',d=>tool==='pen'&&+d.col===col||tool==='marker'&&+d.col===mcol);
   on('[data-wid]',d=>tool==='pen'&&+d.wid===wid||tool==='marker'&&+d.wid===mwid||tool==='eraser'&&+d.wid===esize);
   {const k=isM()?'m':isE()?'e':'p';if(bar.dataset.pm!==k){bar.dataset.pm=k;styleSlots()}}
-  on('[data-act=fs]',()=>!!(document.fullscreenElement||document.webkitFullscreenElement));
   on('[data-act=panel]',()=>pagesEl.classList.contains('on'));
   on('[data-act=math]',()=>!!(T&&(T.geo||T.cmp)));
   bar.querySelector('[data-act=undo]').disabled=!T||!T.undo.length;
@@ -2357,7 +2387,7 @@ onTap($('dlg'),b=>{const d=$('dlg');if(d.onclickx)d.onclickx(b)},'button');
 $('dlg').addEventListener('pointerdown',e=>{if(e.target.id==='dlg'&&$('dlg').onclickx)$('dlg').onclickx({dataset:{d:'no'}})});
 
 // ===== Hinweise =====
-let hintT=setTimeout(hideHint,9000);
+let hintT=0;
 function hideHint(){hint.classList.add('off')}
 function toast(m,ms=2600){hint.textContent=m;hint.classList.remove('off');clearTimeout(hintT);hintT=setTimeout(hideHint,ms)}
 
