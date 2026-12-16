@@ -1071,7 +1071,9 @@ const mkP=V=>({p:polyPts(V),sh:{k:'poly',v:V.flat()}});
 function recognize(p){
   const L=plen(p),n=p.length/3;if(n<6)return null;
   const sx=p[0],sy=p[1],ex=p[p.length-3],ey=p[p.length-2];
-  if(Math.hypot(ex-sx,ey-sy)>Math.max(.2*L,3*MM))return null;           // nicht geschlossen (kleine Bögen bleiben offen)
+  const gap=Math.hypot(ex-sx,ey-sy);
+  {let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=3){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}
+   if(gap>Math.max(.6*MM,Math.min(.18*L,.3*Math.hypot(c-a,d-b))))return null}   // geschlossen nur relativ zur Größe: kleine Bögen bleiben offen
   const q=resample(p);let cx=0,cy=0,m=q.length/3,a=1e9,b=1e9,c=-1e9,d=-1e9;
   for(let i=0;i<q.length;i+=3){cx+=q[i];cy+=q[i+1];a=Math.min(a,q[i]);c=Math.max(c,q[i]);b=Math.min(b,q[i+1]);d=Math.max(d,q[i+1])}
   cx/=m;cy/=m;
@@ -1124,7 +1126,7 @@ function fitSpline(p){   // deutlich gekrümmte, offene Kurve -> Spline, sonst n
   const P=[];for(let i=0;i<p.length;i+=3)P.push([p[i],p[i+1]]);if(P.length<6)return null;
   const a=P[0],b=P[P.length-1],ch=Math.hypot(b[0]-a[0],b[1]-a[1]);let md=0;
   for(const q of P)md=Math.max(md,segD(q[0],q[1],{x:a[0],y:a[1]},{x:b[0],y:b[1]}));
-  const L=plen(p);if(L<10*MM||md<2.5*MM||md<.06*Math.max(ch,L*.5))return null;   // auch flache und kleine Bögen
+  const L=plen(p);if(L<5*MM||md<1.5*MM||md<.06*Math.max(ch,L*.5))return null;   // auch flache und kleine Bögen
   // So wenige Punkte wie möglich: ab 3 Punkten aufwärts den ersten Spline nehmen, der nah genug an der Zeichnung liegt
   const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
   const at=t=>{const d=t*cum[cum.length-1];let i=1;while(i<cum.length-1&&cum[i]<d)i++;return P[i]};
@@ -1176,12 +1178,20 @@ function shDrag(c){const {pi}=shSel,x=c.x,y=c.y-pageTop(pi),hd=act.H[act.h];
   const q=snapTo(x,y,snapPts(pi,new Set(shSel.grp))),T=new Map();
   for(const {s,i} of hd[2]){const h=T.get(s)||s.sh,v=h.v.slice();v[i*2]=q[0];v[i*2+1]=q[1];T.set(s,{k:h.k,v})}act.tmp=T}
 let shTap=null;
+// Stift-Tipp auf einen Punkt, an dem zwei Formen zusammenstoßen: kein Punkt wird gezeichnet; zweiter Tipp glättet die Ecke
+function jointTap(pi,x,y){const pg=B.pages[pi],R=Math.max(3*MM,18/view.z);let best=null,bd=R;
+  for(const s of pg.s){if(!s.sh||(s.sh.k!=='line'&&s.sh.k!=='spl'))continue;const v=vPts(s.sh);for(const i of[0,v.length-1]){const d=Math.hypot(v[i][0]-x,v[i][1]-y);if(d<bd+.6){if(d<bd)bd=d;best=best&&Math.hypot(best[0]-v[i][0],best[1]-v[i][1])<.6?best:[v[i][0],v[i][1]]}}}
+  if(!best)return false;const refs=[];for(const s of pg.s){if(!s.sh||(s.sh.k!=='line'&&s.sh.k!=='spl'))continue;vPts(s.sh).forEach((q,i)=>{if(Math.hypot(q[0]-best[0],q[1]-best[1])<.6)refs.push({s,i})})}
+  if(refs.length!==2)return false;
+  const t=performance.now();if(shTap&&t-shTap.t<500&&Math.hypot(shTap.x-best[0],shTap.y-best[1])<1){shTap=null;shSel={pi,s:refs[0].s,grp:shGroup(pi,refs[0].s)};return shMerge([best[0],best[1],refs])||true}
+  shTap={t,x:best[0],y:best[1]};return true}
 function shMerge(hd){const R=hd[2];if(R.length!==2||R[0].s===R[1].s)return false;
   const L=R.map(({s,i})=>{const v=vPts(s.sh);return(s.sh.k==='line'||s.sh.k==='spl')&&(i===0||i===v.length-1)?{s,v,i}:null});if(L.some(x=>!x))return false;
   const a=L[0].i===0?L[0].v.slice().reverse():L[0].v,b=L[1].i===0?L[1].v:L[1].v.slice().reverse(),v=a.concat(b.slice(1)).flat();
   const A=L[0].s,n=bbox({t:A.t,c:A.c,w:A.w,sh:{k:'spl',v},p:splPts(v)}),pg=B.pages[shSel.pi];
   pushUndo();pg.s=pg.s.filter(q=>q!==L[1].s).map(q=>q===A?n:q);shSel={pi:shSel.pi,s:n,grp:shGroup(shSel.pi,n)};changed();draw(7);toast('Ecke geglättet – Rückgängig mit ↶',2200);return true}
-function shCommit(a){if(!a.tmp&&shSel&&!a.touch){const hd=a.H[a.h],t=performance.now();   // Doppeltipp auf roten Punkt: Ecke glätten
+function shCommit(a){if(a.tmp&&!a.touch&&a.mv<6)a.tmp=null;   // winzige Stiftbewegung = Tipp
+  if(!a.tmp&&shSel&&!a.touch){const hd=a.H[a.h],t=performance.now();   // Doppeltipp auf roten Punkt: Ecke glätten
     if(shTap&&t-shTap.t<450&&Math.hypot(shTap.x-hd[0],shTap.y-hd[1])<1&&hd[2].length>1){shTap=null;if(shMerge(hd))return}else shTap={t,x:hd[0],y:hd[1]}}
   if(!a.tmp||!shSel){draw(4);return}const {pi}=shSel,pg=B.pages[pi],M=new Map();
   for(const [s,h] of a.tmp)M.set(s,bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),sh:h,p:shPts(h)}));
@@ -1829,7 +1839,7 @@ stage.addEventListener('pointerdown',e=>{
   const pi=pageAt(c.y),top=pageTop(pi),lc={x:c.x,y:c.y-top};
   const m=tool==='marker';
   const s={t:m?'m':'p',c:m?MCOLORS[mcol]:COLORS[col],w:m?MWIDTHS[mwid]:WIDTHS[wid],p:[lc.x,lc.y,prOf(e)]};
-  act={k:'draw',id:e.pointerId,pi,top,s,p0:lc,sm:lc,raw:lc,rpr:prOf(e),a0:p,anc:p,straight:false,end:lc,pred:[],timer:0};
+  act={k:'draw',id:e.pointerId,pi,top,s,p0:lc,sm:lc,raw:lc,rpr:prOf(e),a0:p,anc:p,straight:false,end:lc,pred:[],timer:0,t0:performance.now()};
   arm();draw(4);
 });
 
@@ -1852,7 +1862,7 @@ stage.addEventListener('pointermove',e=>{
 function step(ev){
   const p=pt(ev),c=toC(p.sx,p.sy);
   if(act.k==='tool'){toolMove(act.st,c);return}
-  if(act.k==='shape'){shDrag(c);return}
+  if(act.k==='shape'){const q=pt(ev);act.p0=act.p0||q;act.mv=Math.max(act.mv||0,Math.hypot(q.sx-act.p0.sx,q.sy-act.p0.sy));shDrag(c);return}
   if(act.k==='xf'){const b=xf.k==='rot'?c:snapAbs(c);act.b=b;
     if(xf.k==='rot'){const a=act.a,d=Math.hypot(b.x-a.x,b.y-a.y),ang=Math.atan2(b.y-a.y,b.x-a.x);
       if(act.r0==null){if(d>8*MM)act.r0=ang}else{let al=ang-act.r0;while(al>Math.PI)al-=2*Math.PI;while(al<=-Math.PI)al+=2*Math.PI;act.al=xfAngle(al)}}
@@ -1928,6 +1938,7 @@ function finish(){
     const p0=sn(a.p0),p1=sn(a.end);s.p=line(p0,p1,.5);if(Math.hypot(p1.x-p0.x,p1.y-p0.y)>2*MM)s.sh={k:'line',v:[p0.x,p0.y,p1.x,p1.y]}}
   else{s.p.push(a.raw.x,a.raw.y,a.rpr);s.p=smooth(s.p)}
   bbox(s);
+  if(!a.shape&&!a.straight&&a.s.t!=='m'&&performance.now()-a.t0<350&&(s.b[2]-s.b[0]+s.b[3]-s.b[1]-2*s.w)*view.z<18&&jointTap(a.pi,(s.b[0]+s.b[2])/2,(s.b[1]+s.b[3])/2)){draw(4);return}
   if(!a.shape&&!a.straight&&scribbleErase(a.pi,s))return;
   pushUndo();
   const pg=B.pages[a.pi];pg.s=pg.s.concat([s]);
@@ -2742,8 +2753,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v39';
-const APP_VER='1.2.2';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v40';
+const APP_VER='1.2.3';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
