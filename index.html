@@ -9,7 +9,6 @@
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heftnotizen">
 <meta name="theme-color" content="#f7f7f5">
 <meta name="claude:search" content="Ein Notizprogramm für den Matheunterricht, das im Browser läuft: karierte Heftseiten im echten A4-Maßstab mit 5-mm-Kästchen und Randlinie. Notizbücher sind nach Schuljahr und Klasse sortiert, geöffnete Notizbücher liegen in Tabs. Stift, Textmarker, Radierer (ganzer Strich oder präzise) und Lasso zum Verschieben, Seitenübersicht, Sicherung als Datei. Ähnlich wie GoodNotes oder ein digitales Tafelbild.">
@@ -31,12 +30,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 <style>
 #tabs{display:flex;align-items:stretch;gap:2px;height:42px;padding:4px 6px 0;background:var(--bar2);overflow-x:auto;scrollbar-width:none;flex:none;touch-action:pan-x}
 #tabs::-webkit-scrollbar{display:none}
-@media (display-mode: standalone){
-  #tabs{--bar2:#2a2e35;background:#2a2e35;padding-left:150px;padding-right:112px;color:#e8ebef}
-  #tabs>button{color:#e8ebef}
-  .tab{color:#aab2bd}.tab.on{color:var(--ink)}
-  #tabs>#cloudB{background:#2a2e35;color:#e8ebef}
-}
+
 #tabs>button{height:38px;width:44px}
 .tab{display:flex;align-items:center;flex:none;max-width:240px;height:38px;border-radius:10px 10px 0 0;color:var(--mut)}
 .tab.on{background:var(--bar);color:var(--ink)}
@@ -2401,7 +2395,7 @@ window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>change
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v13';
+const APP_V='v14';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
