@@ -752,7 +752,7 @@ function toolDown(c,type){
   const z=cmpHit(c);
   if(z==='move')return{k:'cmpMove',o:{x:T.cmp.x-c.x,y:T.cmp.y-c.y}};
   if(z==='spread')return{k:'cmpSpread'};
-  if(z==='turn'){const k=T.cmp;return{k:'cmpTurn',a0:k.a,ph0:Math.atan2(c.y-k.y,c.x-k.x),last:Math.atan2(c.y-k.y,c.x-k.x),acc:0}}
+  if(z==='turn'){const k=T.cmp;return{k:'cmpTurn',a0:k.a,ph0:Math.atan2(c.y-k.y,c.x-k.x),last:Math.atan2(c.y-k.y,c.x-k.x),acc:0,lo:0,hi:0}}
   if(onGeoKnob(c)){const g=T.geo;return{k:'geoRot',a0:g.a,ph0:Math.atan2(c.y-g.y,c.x-g.x)}}
   if(onGeo(c)&&type!=='pen')return{k:'geoMove',o:{x:T.geo.x-c.x,y:T.geo.y-c.y}};
   return null;
@@ -763,7 +763,7 @@ function toolMove(st,c){
   else if(st.k==='cmpTurn'){
     const k=T.cmp,ph=Math.atan2(c.y-k.y,c.x-k.x);let d=ph-st.last;
     if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;
-    st.last=ph;st.acc=Math.max(-2*Math.PI,Math.min(2*Math.PI,st.acc+d));k.a=st.a0+st.acc;
+    st.last=ph;st.acc=Math.max(-2*Math.PI,Math.min(2*Math.PI,st.acc+d));k.a=st.a0+st.acc;st.lo=Math.min(st.lo,st.acc);st.hi=Math.max(st.hi,st.acc);if(st.hi-st.lo>2*Math.PI){if(st.acc>=st.hi)st.lo=st.hi-2*Math.PI;else st.hi=st.lo+2*Math.PI}
   }
   else if(st.k==='geoMove'){T.geo.x=c.x+st.o.x;T.geo.y=c.y+st.o.y}
   else if(st.k==='geoRot'){const g=T.geo;g.a=st.a0+Math.atan2(c.y-g.y,c.x-g.x)-st.ph0}
@@ -775,9 +775,9 @@ function arcPts(k,a0,a1,top){
   return p;
 }
 function toolUp(st){
-  if(st.k==='cmpTurn'&&Math.abs(st.acc)*T.cmp.r*view.z>3){
+  if(st.k==='cmpTurn'&&(st.hi-st.lo)*T.cmp.r*view.z>3){
     const k=T.cmp,sy=k.y+k.r*Math.sin(st.a0),pi=pageAt(sy),top=pageTop(pi);
-    const s=bbox({t:'p',c:COLORS[col],w:WIDTHS[wid],p:arcPts(k,st.a0,st.a0+st.acc,top)});
+    const s=bbox({t:'p',c:COLORS[col],w:WIDTHS[wid],p:arcPts(k,st.a0+st.lo,st.a0+st.hi,top)});
     pushUndo();B.pages[pi].s=B.pages[pi].s.concat([s]);changed();
   }
   draw(4);
@@ -837,7 +837,7 @@ function drawGeo(x,g){
 }
 function drawCmp(x,k,st){
   const G=cmpGeo(),u=MM;setT(x);
-  if(st&&st.k==='cmpTurn'&&st.acc){x.strokeStyle=COLORS[col];x.lineWidth=WIDTHS[wid];x.lineCap='round';x.beginPath();x.arc(k.x,k.y,k.r,st.a0,st.a0+st.acc,st.acc<0);x.stroke()}
+  if(st&&st.k==='cmpTurn'&&st.hi>st.lo){x.strokeStyle=COLORS[col];x.lineWidth=WIDTHS[wid];x.lineCap='round';x.beginPath();x.arc(k.x,k.y,k.r,st.a0+st.lo,st.a0+st.hi);x.stroke()}
   const leg=(a,b,w,c)=>{x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.lineWidth=w;x.strokeStyle=c;x.lineCap='round';x.stroke()};
   const toward=(a,b,d)=>{const l=Math.hypot(b.x-a.x,b.y-a.y)||1;return{x:b.x+(a.x-b.x)/l*d,y:b.y+(a.y-b.y)/l*d}};
   x.globalAlpha=.88;
@@ -2405,7 +2405,7 @@ window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>change
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v15';
+const APP_V='v16';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
