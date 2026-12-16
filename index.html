@@ -1169,7 +1169,7 @@ function shGH(){if(!shSel)return[];const H=[];   // Griffe: [x,y,[{s,i}]]  (Elli
   for(const s of shSel.grp)vPts(s.sh).forEach(([x,y],i)=>{const o=H.find(h=>Math.hypot(h[0]-x,h[1]-y)<.6);if(o)o[2].push({s,i});else H.push([x,y,[{s,i}]])});return H}
 function shHandleAt(c){if(!shSel)return -1;const t=pageTop(shSel.pi),H=shGH();let bi=-1,bd=24/view.z;
   H.forEach(([x,y],i)=>{const d=Math.hypot(x-c.x,y+t-c.y);if(d<bd){bd=d;bi=i}});return bi}
-function shAct(id,hi,touch){const H=shGH();return{k:'shape',id,h:hi,H,tmp:null,set:new Set(shSel.grp),touch}}
+function shAct(id,hi,touch){const H=shGH();return{k:'shape',id,h:hi,H,tmp:null,set:new Set(shSel.grp),touch,ft:touch}}
 function shDrag(c){const {pi}=shSel,x=c.x,y=c.y-pageTop(pi),hd=act.H[act.h];
   if(hd[2][0].i<0){const s=hd[2][0].s,h=s.sh,hi=-1-hd[2][0].i,m=2*MM;let rx=h.rx,ry=h.ry;if(hi%2)ry=Math.max(m,Math.abs(y-h.cy));else rx=Math.max(m,Math.abs(x-h.cx));
     if(Math.abs(rx-ry)<Math.max(2*MM,.06*Math.max(rx,ry))){if(hi%2)ry=rx;else rx=ry}act.tmp=new Map([[s,{...h,rx,ry}]]);return}
@@ -1181,7 +1181,7 @@ function shMerge(hd){const R=hd[2];if(R.length!==2||R[0].s===R[1].s)return false
   const a=L[0].i===0?L[0].v.slice().reverse():L[0].v,b=L[1].i===0?L[1].v:L[1].v.slice().reverse(),v=a.concat(b.slice(1)).flat();
   const A=L[0].s,n=bbox({t:A.t,c:A.c,w:A.w,sh:{k:'spl',v},p:splPts(v)}),pg=B.pages[shSel.pi];
   pushUndo();pg.s=pg.s.filter(q=>q!==L[1].s).map(q=>q===A?n:q);shSel={pi:shSel.pi,s:n,grp:shGroup(shSel.pi,n)};changed();draw(7);toast('Ecke geglättet – Rückgängig mit ↶',2200);return true}
-function shCommit(a){if(!a.tmp&&shSel){const hd=a.H[a.h],t=performance.now();   // Doppeltipp auf roten Punkt: Ecke glätten
+function shCommit(a){if(!a.tmp&&shSel&&!a.touch){const hd=a.H[a.h],t=performance.now();   // Doppeltipp auf roten Punkt: Ecke glätten
     if(shTap&&t-shTap.t<450&&Math.hypot(shTap.x-hd[0],shTap.y-hd[1])<1&&hd[2].length>1){shTap=null;if(shMerge(hd))return}else shTap={t,x:hd[0],y:hd[1]}}
   if(!a.tmp||!shSel){draw(4);return}const {pi}=shSel,pg=B.pages[pi],M=new Map();
   for(const [s,h] of a.tmp)M.set(s,bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),sh:h,p:shPts(h)}));
@@ -1791,7 +1791,7 @@ stage.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'){
     if(act)return;                                   // Handballen beim Schreiben
     if(shSel&&!touches.size&&!toolG){const q=pt(e),hi=shHandleAt(toC(q.sx,q.sy));
-      if(hi>=0){act=shAct(e.pointerId,hi,false);try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
+      if(hi>=0){act=shAct(e.pointerId,hi,true);try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
     if(sel&&!touches.size&&!toolG){const q=pt(e);const gr=grabSel(toC(q.sx,q.sy),e.pointerId,true);if(gr==='lock'){draw(4);return}if(gr){try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
     if(toolG){
       if(toolG.st.k==='geoMove'&&toolG.ptrs.size===1){toolG.ptrs.set(e.pointerId,pt(e));try{stage.setPointerCapture(e.pointerId)}catch(_){}geoTwoStart()}
@@ -2742,8 +2742,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v38';
-const APP_VER='1.2.1';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v39';
+const APP_VER='1.2.2';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
