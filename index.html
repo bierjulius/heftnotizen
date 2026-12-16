@@ -242,7 +242,7 @@ body.empty #bar>*{visibility:hidden}
   <div class="cols">
     <div class="col"><h2>Schuljahre</h2><div class="list" id="lYears"></div><button class="add" data-l="addYear"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neues Schuljahr</button></div>
     <div class="col"><h2>Klassen &amp; Kurse</h2><div class="list" id="lClasses"></div><button class="add" data-l="addClass"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neue Klasse</button></div>
-    <div class="col"><h2 id="lBooksH">Stunden</h2><div class="list" id="lBooks"></div><div style="display:flex"><button class="add" data-l="addBook"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neue Stunde</button><button class="add" data-l="addPdf"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 9v7M9 13l3 3 3-3"/></svg>Aus PDF</button></div></div>
+    <div class="col"><h2 id="lBooksH">Stunden</h2><div class="list" id="lBooks"></div><div style="display:flex;flex-wrap:wrap"><button class="add" data-l="addBook"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neue Stunde</button><button class="add" data-l="addPdf"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 9v7M9 13l3 3 3-3"/></svg>Aus PDF</button><button class="add" data-l="addGn" title="GoodNotes-Notizbuch (.goodnotes) als neue Stunde importieren"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 3v18"/><path d="M12 9v7M9.5 13.5l2.5 2.5 2.5-2.5"/></svg>Aus GoodNotes</button></div></div>
   </div>
   <footer>
     <button class="txt" data-l="export">Sicherung speichern</button>
@@ -258,7 +258,10 @@ body.empty #bar>*{visibility:hidden}
 <script>
 {
 // ===== Heft: 1 mm = 4 Einheiten, A4, 5-mm-Karo, Randlinie nach Kästchen 36 =====
-const MM=4,PW=210*MM,PH=297*MM,K=5*MM,COLS=40,ROWS=56,RAND=36,GAP=40;
+const MM=4,PW=210*MM,PH=297*MM,LW=297*MM,K=5*MM,COLS=40,ROWS=56,RAND=36,GAP=40;
+// Seitenformat: Standard A4 hochkant; einzelne Seiten (Querformat-PDF, GoodNotes) dürfen eigene Maße w/h haben
+const pW=p=>p&&p.w||PW,pH=p=>p&&p.h||PH,fmtOf=p=>p&&p.w?{w:p.w,h:p.h}:{};
+const okDim=(v,d)=>{v=+v;return v>=40*MM&&v<=1000*MM?v:d};
 const COLORS=['#141414','#1a4fd6','#d42020','#0b8a44'],WIDTHS=[2,3,5];
 const MK={c:'#ffcf1a',w:16,a:.4};
 const MCOLORS=['#ffcf1a','#7ee26b','#ff8ac2','#6fc3ff'],MWIDTHS=[10,16,26];let mcol=0,mwid=1;
@@ -332,13 +335,13 @@ function cleanGr(g){if(!g||typeof g!=='object'||typeof g.t!=='string'||!g.cs||ty
   const P={};for(const [k,v] of Object.entries(g.P))if(/^[a-z]$/.test(k)&&Number.isFinite(+v))P[k]=+v;
   return{id:String(g.id||uid()),t:g.t.slice(0,200),P,cs}}
 const extra=s=>{const h=cleanSh(s.sh),g=cleanGr(s.gr);return{...(s.g?{g:1}:{}),...(s.cs?{cs:s.cs}:{}),...(h?{sh:h}:{}),...(g?{gr:g}:{})}};
-function packBook(b){return{id:b.id,pages:b.pages.map(p=>({id:p.id,...(p.tpl&&p.tpl!=='karo'?{tpl:p.tpl}:{}),...(p.bg?{bg:{src:p.bg.src,x:p.bg.x,y:p.bg.y,w:p.bg.w,h:p.bg.h}}:{}),...(p.app&&p.app.length?{app:p.app.map(a=>({id:a.id,kind:a.kind,src:a.src,name:a.name,x:a.x,y:a.y,w:a.w,h:a.h,...(a.k?{k:a.k}:{}),...(a.snap?{snap:a.snap}:{})}))}:{}),...(p.img&&p.img.length?{img:p.img.map(m=>({id:m.id,src:m.src,x:m.x,y:m.y,w:m.w,h:m.h,...(m.r?{r:m.r}:{})}))}:{}),s:p.s.map(packS)}))}}
+function packBook(b){return{id:b.id,pages:b.pages.map(p=>({id:p.id,...fmtOf(p),...(p.tpl&&p.tpl!=='karo'?{tpl:p.tpl}:{}),...(p.bg?{bg:{src:p.bg.src,x:p.bg.x,y:p.bg.y,w:p.bg.w,h:p.bg.h}}:{}),...(p.app&&p.app.length?{app:p.app.map(a=>({id:a.id,kind:a.kind,src:a.src,name:a.name,x:a.x,y:a.y,w:a.w,h:a.h,...(a.k?{k:a.k}:{}),...(a.snap?{snap:a.snap}:{})}))}:{}),...(p.img&&p.img.length?{img:p.img.map(m=>({id:m.id,src:m.src,x:m.x,y:m.y,w:m.w,h:m.h,...(m.r?{r:m.r}:{})}))}:{}),s:p.s.map(packS)}))}}
 // Gepackte Striche merken: große Stunden werden beim Speichern nicht jedes Mal komplett neu gerundet
 const packMemo=new WeakMap();
 function packS(s){const m=packMemo.get(s);if(m&&m.p===s.p&&m.n===s.p.length&&m.c===s.c&&m.w===s.w&&m.t===s.t&&m.sh===s.sh&&m.gr===s.gr&&m.cs===s.cs&&m.g===s.g)return m.o;
   const o={t:s.t,c:s.c,w:s.w,...extra(s),p:s.p.map((n,i)=>i%3===2?Math.round(n*100)/100:Math.round(n*10)/10)};packMemo.set(s,{p:s.p,n:s.p.length,c:s.c,w:s.w,t:s.t,sh:s.sh,gr:s.gr,cs:s.cs,g:s.g,o});return o}
 function unpackBook(d){
-  const pages=(d&&Array.isArray(d.pages)?d.pages:[]).map(p=>({id:p.id||uid(),tpl:TPL[p.tpl]?p.tpl:'karo',...(p.bg&&typeof p.bg.src==='string'&&p.bg.src.startsWith('data:image/')?{bg:{src:p.bg.src,x:+p.bg.x||0,y:+p.bg.y||0,w:+p.bg.w||PW,h:+p.bg.h||PH}}:{}),...(Array.isArray(p.app)?{app:p.app.filter(a=>a&&(a.kind==='html'||a.kind==='url'||a.kind==='ggb')&&typeof a.src==='string').map(a=>({id:a.id||uid(),kind:a.kind,src:a.src,name:String(a.name||''),x:+a.x||0,y:+a.y||0,w:+a.w||400,h:+a.h||300,...(+a.k>0?{k:+a.k}:{}),...(typeof a.snap==='string'&&a.snap.startsWith('data:image/')?{snap:a.snap}:{})}))}:{}),...(Array.isArray(p.img)?{img:p.img.filter(m=>m&&typeof m.src==='string'&&m.src.startsWith('data:image/')).map(m=>({id:m.id||uid(),src:m.src,x:+m.x||0,y:+m.y||0,w:+m.w||100,h:+m.h||100,...(+m.r?{r:+m.r}:{})}))}:{}),s:(Array.isArray(p.s)?p.s:[])
+  const pages=(d&&Array.isArray(d.pages)?d.pages:[]).map(p=>({id:p.id||uid(),tpl:TPL[p.tpl]?p.tpl:'karo',...(p.w?{w:okDim(p.w,PW),h:okDim(p.h,PH)}:{}),...(p.bg&&typeof p.bg.src==='string'&&p.bg.src.startsWith('data:image/')?{bg:{src:p.bg.src,x:+p.bg.x||0,y:+p.bg.y||0,w:+p.bg.w||okDim(p.w,PW),h:+p.bg.h||okDim(p.h,PH)}}:{}),...(Array.isArray(p.app)?{app:p.app.filter(a=>a&&(a.kind==='html'||a.kind==='url'||a.kind==='ggb')&&typeof a.src==='string').map(a=>({id:a.id||uid(),kind:a.kind,src:a.src,name:String(a.name||''),x:+a.x||0,y:+a.y||0,w:+a.w||400,h:+a.h||300,...(+a.k>0?{k:+a.k}:{}),...(typeof a.snap==='string'&&a.snap.startsWith('data:image/')?{snap:a.snap}:{})}))}:{}),...(Array.isArray(p.img)?{img:p.img.filter(m=>m&&typeof m.src==='string'&&m.src.startsWith('data:image/')).map(m=>({id:m.id||uid(),src:m.src,x:+m.x||0,y:+m.y||0,w:+m.w||100,h:+m.h||100,...(+m.r?{r:+m.r}:{})}))}:{}),s:(Array.isArray(p.s)?p.s:[])
     .filter(s=>s&&Array.isArray(s.p)&&s.p.length>=3&&s.p.length%3===0)
     .map(s=>bbox({t:s.t==='m'?'m':'p',c:String(s.c),w:+s.w||3,...extra(s),p:s.p.map(Number)}))}));
   if(!pages.length)pages.push({id:uid(),s:[]},{id:uid(),s:[]});
@@ -349,7 +352,7 @@ let libT=0;const bookT=new Map();
 function saveLib(now){clearTimeout(libT);const f=()=>store.set('lib',lib).catch(err);now?f():libT=setTimeout(f,400)}
 // ---- Ganze Klasse als ein Dokument: Seiten aller Stunden hintereinander, jede Seite gehört weiter zu ihrer Stunde ----
 const isClassDoc=id=>typeof id==='string'&&id.startsWith('class:');
-const pageSig=pages=>pages.map(p=>[p.id,p.s,p.img,p.app,p.bg,p.tpl]);
+const pageSig=pages=>pages.map(p=>[p.id,p.s,p.img,p.app,p.bg,p.tpl,p.w,p.h]);
 const sameSig=(a,b)=>a&&b&&a.length===b.length&&a.every((x,i)=>x.every((v,j)=>v===b[i][j]));
 async function loadClassDoc(id){
   const cid=id.slice(6),ms=lib.books.filter(m=>m.cls===cid).sort((a,b)=>a.created-b.created),pages=[],refs=new Map();
@@ -409,15 +412,17 @@ let act=null,gest=null,tap=null,lastTap=0,palmView=null,palmT=0,vel={x:0,y:0},la
 const touches=new Map();
 
 const NP=()=>B?B.pages.length:0;
-const fitZ=()=>W/PW;
+// Breite des Hefts = breiteste Seite; Seiten liegen linksbündig untereinander
+const BW=()=>{let m=PW;if(B)for(const p of B.pages)if(p.w>m)m=p.w;return m};
+const fitZ=()=>W/BW();
 const clampZ=z=>Math.min(fitZ()*5,Math.max(fitZ(),z));
-const pageTop=i=>GAP/2+i*(PH+GAP);
-const contentH=()=>NP()*(PH+GAP);
-const pageAt=y=>Math.min(NP()-1,Math.max(0,Math.floor(y/(PH+GAP))));
+function pageTop(i){const P=B?B.pages:[];let t=GAP/2;for(let j=0;j<i;j++)t+=pH(P[j])+GAP;return t}
+const contentH=()=>pageTop(NP())-GAP/2;
+function pageAt(y){const P=B?B.pages:[];let t=0;for(let j=0;j<P.length;j++){t+=pH(P[j])+GAP;if(y<t)return j}return Math.max(0,P.length-1)}
 const curPage=()=>pageAt(view.y+H/2/view.z);
 function clampView(){
   const vw=W/view.z,vh=H/view.z;
-  view.x=vw>=PW?(PW-vw)/2:Math.min(Math.max(view.x,0),PW-vw);
+  const bw=BW();view.x=vw>=bw?(bw-vw)/2:Math.min(Math.max(view.x,0),bw-vw);
   view.y=Math.min(Math.max(view.y,0),Math.max(0,contentH()-vh));
 }
 function storeView(){if(B&&W)lib.views[B.id]={x:view.x,y:view.y,r:view.z/fitZ()}}
@@ -440,13 +445,17 @@ function clear(x,c){x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height
 // ---- Papier: Linierungen ----
 const TPL={karo:'Karo 5 mm',lin:'Liniert (8 mm)',mm:'Millimeterpapier',blank:'Blanko'};
 const paperCache={};
-function paper(tpl){
-  if(paperCache[tpl])return paperCache[tpl];
-  const gx=(PW-COLS*K)/2,gy=(PH-ROWS*K)/2,v=[],h=[];let rand=null,x0=gx,x1=gx+COLS*K,y0=gy,y1=gy+ROWS*K;
-  if(tpl==='karo'){for(let c=0;c<=COLS;c++)v.push([gx+c*K,1]);for(let r=0;r<=ROWS;r++)h.push([gy+r*K,1]);rand=gx+RAND*K}
-  else if(tpl==='lin'){const L=8*MM;for(let y=gy+L;y<=y1+.1;y+=L)h.push([y,1]);rand=gx+RAND*K;y0=gy}
-  else if(tpl==='mm'){const n=COLS*5,m=ROWS*5;for(let c=0;c<=n;c++)v.push([gx+c*MM,c%10?c%5?0:1:2]);for(let r=0;r<=m;r++)h.push([gy+r*MM,r%10?r%5?0:1:2])}
-  return paperCache[tpl]={v,h,rand,x0,x1,y0,y1};
+// Karo-Raster einer Seite: A4 hochkant 40×56 Kästchen, andere Formate entsprechend (Rand links/rechts 5 mm, oben/unten 8,5 mm)
+function grid(pg){const w=pW(pg),h=pH(pg),cols=w===PW?COLS:Math.floor((w-10*MM)/K),rows=h===PH?ROWS:Math.floor((h-17*MM)/K);
+  return{cols,rows,gx:(w-cols*K)/2,gy:(h-rows*K)/2,rand:cols-4}}
+function paper(tpl,pg){
+  const G=grid(pg),key=tpl+'|'+G.cols+'|'+G.rows;
+  if(paperCache[key])return paperCache[key];
+  const {cols,rows,gx,gy}=G,v=[],h=[];let rand=null,x0=gx,x1=gx+cols*K,y0=gy,y1=gy+rows*K;
+  if(tpl==='karo'){for(let c=0;c<=cols;c++)v.push([gx+c*K,1]);for(let r=0;r<=rows;r++)h.push([gy+r*K,1]);rand=gx+G.rand*K}
+  else if(tpl==='lin'){const L=8*MM;for(let y=gy+L;y<=y1+.1;y+=L)h.push([y,1]);rand=gx+G.rand*K;y0=gy}
+  else if(tpl==='mm'){const n=cols*5,m=rows*5;for(let c=0;c<=n;c++)v.push([gx+c*MM,c%10?c%5?0:1:2]);for(let r=0;r<=m;r++)h.push([gy+r*MM,r%10?r%5?0:1:2])}
+  return paperCache[key]={v,h,rand,x0,x1,y0,y1};
 }
 const PCOL=['#cfd8e4',GRID,'#7d8ea6'],PW_=[.07,.12,.2];
 function snap(v,w){const d=Math.round(v*DPR),p=Math.max(1,Math.round(w*DPR));return(p%2?d+.5:d)/DPR}
@@ -455,13 +464,13 @@ function drawBg(){
   const X=c=>(c-view.x)*z,Y=c=>(c-view.y)*z,vb=view.y+H/z;
   const lw=Math.max(1/DPR,.12*MM*z),rw=Math.max(2/DPR,.3*MM*z);
   for(let i=0;i<NP();i++){
-    const t=pageTop(i);if(t>vb||t+PH<view.y)continue;
-    x.fillStyle='rgba(0,0,0,.14)';x.fillRect(X(0),Y(t)+2,PW*z,PH*z);
-    x.fillStyle='#fff';x.fillRect(X(0),Y(t),PW*z,PH*z);
+    const pg=B.pages[i],pw=pW(pg),ph=pH(pg),t=pageTop(i);if(t>vb||t+ph<view.y)continue;
+    x.fillStyle='rgba(0,0,0,.14)';x.fillRect(X(0),Y(t)+2,pw*z,ph*z);
+    x.fillStyle='#fff';x.fillRect(X(0),Y(t),pw*z,ph*z);
     if(B.composite&&(i===0||B.pages[i-1]._book!==B.pages[i]._book)){const m=metaOf(B.pages[i]._book);if(m){
       const fs=Math.min(GAP*z*.55,20);x.font='600 '+fs+'px system-ui,sans-serif';x.fillStyle='#2b3040';x.textAlign='left';x.textBaseline='alphabetic';x.fillText(m.title,X(0)+4,Y(t)-GAP*z*.22)}}
     const bg=B.pages[i].bg;if(bg){const e=imgEl(bg);if(e)x.drawImage(e,X(bg.x),Y(t+bg.y),bg.w*z,bg.h*z)}
-    const P=paper(B.pages[i].tpl||'karo');
+    const P=paper(pg.tpl||'karo',pg);
     const y0=Y(Math.max(t+P.y0,view.y)),y1=Y(Math.min(t+P.y1,vb));if(y1<=y0)continue;
     const x0=X(P.x0),x1=X(P.x1);
     for(let k=0;k<3;k++){
@@ -790,7 +799,7 @@ function copySel(){
 }
 function pasteAt(cx,cy){
   if(!clip||!B)return;
-  const ox=Math.max(0,Math.min(PW-clip.w,cx-clip.w/2)),oy=Math.max(0,cy-clip.h/2),items=[];let img=null;
+  const ox=Math.max(0,Math.min(BW()-clip.w,cx-clip.w/2)),oy=Math.max(0,cy-clip.h/2),items=[];let img=null;
   pushUndo();
   for(const s0 of clip.s){const j=pageAt((s0.b[1]+s0.b[3])/2+oy),s=shiftS(s0,ox,oy-pageTop(j));B.pages[j].s=B.pages[j].s.concat([s]);items.push({pi:j,s})}
   for(const m of clip.img){const j=pageAt(m.y+m.h/2+oy),im={...m,id:uid(),x:m.x+ox,y:m.y+oy-pageTop(j)};const pg=B.pages[j];pg.img=(pg.img||[]).concat([im]);img={pi:j,im}}
@@ -1010,7 +1019,7 @@ async function insertCoord(){
   let x0=Math.round(num(r.x0)),x1=Math.round(num(r.x1)),y0=Math.round(num(r.y0)),y1=Math.round(num(r.y1)),uk=Math.max(1,Math.round(num(r.u))||2),lb=Math.max(1,Math.round(num(r.l))||1);
   if([x0,x1,y0,y1].some(isNaN)||x1<=x0||y1<=y0){toast('Bitte gültige Bereiche angeben (von < bis).',3500);return}
   x0=Math.min(0,x0);y0=Math.min(0,y0);x1=Math.max(0,x1);y1=Math.max(0,y1);
-  const U=uk*K,pi=curPage(),top=pageTop(pi),gx=(PW-COLS*K)/2,gy=(PH-ROWS*K)/2;
+  const U=uk*K,pi=curPage(),top=pageTop(pi),{gx,gy}=grid(B.pages[pi]);
   // Ursprung: Kästchenecke, so dass das System möglichst in der Mitte des sichtbaren Bereichs liegt
   const c=toC(W/2,H/2);let ox=c.x-((x0+x1)/2)*U,oy=c.y-top+((y0+y1)/2)*U;
   ox=gx+Math.round((ox-gx)/K)*K;oy=gy+Math.round((oy-gy)/K)*K;
@@ -1346,8 +1355,8 @@ async function insertImage(file){
   placeImg(c.toDataURL(file.type==='image/png'?'image/png':'image/jpeg',.85),cw,ch);
 }
 function placeImg(src,cw,ch,msg){
-  const pi=curPage(),top=pageTop(pi),vc=toC(W/2,H/2);
-  let w=Math.min(PW*.7,W/view.z*.6),h=w*ch/cw;if(h>PH*.6){h=PH*.6;w=h*cw/ch}
+  const pi=curPage(),top=pageTop(pi),vc=toC(W/2,H/2),pg0=B.pages[pi];
+  let w=Math.min(pW(pg0)*.7,W/view.z*.6),h=w*ch/cw;if(h>pH(pg0)*.6){h=pH(pg0)*.6;w=h*cw/ch}
   const im={id:uid(),src,x:Math.max(0,vc.x-w/2),y:Math.max(0,vc.y-top-h/2),w,h};
   pushUndo();const pg=B.pages[pi];pg.img=(pg.img||[]).concat([im]);changed();
   tool='lasso';selImg(pi,im);buttons();toast(msg||'Bild eingefügt – ziehen zum Verschieben, Ecke zum Vergrößern',3500);
@@ -1370,9 +1379,9 @@ document.addEventListener('paste',e=>{
 
 // ===== Seite als Bild zeichnen (Vorschau und PDF-Export) =====
 function renderPage(x,pg,s,o){
-  x.setTransform(s,0,0,s,0,0);x.fillStyle='#fff';x.fillRect(0,0,PW,PH);
+  x.setTransform(s,0,0,s,0,0);x.fillStyle='#fff';x.fillRect(0,0,pW(pg),pH(pg));
   if(pg.bg){const e=imgEl(pg.bg);if(e)x.drawImage(e,pg.bg.x,pg.bg.y,pg.bg.w,pg.bg.h)}
-  const P=paper(pg.tpl||'karo');
+  const P=paper(pg.tpl||'karo',pg);
   for(let k=0;k<3;k++){x.beginPath();let any=false;
     for(const [px,c] of P.v)if(c===k&&(o.all||c))x.moveTo(px,P.y0),x.lineTo(px,P.y1),any=true;
     for(const [py,c] of P.h)if(c===k&&(o.all||c))x.moveTo(P.x0,py),x.lineTo(P.x1,py),any=true;
@@ -1409,13 +1418,15 @@ async function exportPDF(){
     if(!window.jspdf)await loadScript('lib/jspdf.umd.min.js');
     toast('Applets werden abgebildet …',60000);await refreshSnaps();
     await imagesReady(B.pages);
-    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
-    const c=document.createElement('canvas'),px=1654;c.width=px;c.height=Math.round(px*PH/PW);
-    const x=c.getContext('2d'),s=px/PW;
+    // Jede Seite in ihrem eigenen Format (A4 hochkant oder z. B. Querformat), gleiche Auflösung pro mm
+    const mmW=p=>pW(p)/MM,mmH=p=>pH(p)/MM,fmt=p=>[mmW(p),mmH(p)],ori=p=>mmW(p)>mmH(p)?'landscape':'portrait';
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:fmt(B.pages[0]),orientation:ori(B.pages[0]),compress:true});
+    const c=document.createElement('canvas'),s=1654/PW,x=c.getContext('2d');
     B.pages.forEach((pg,i)=>{
+      c.width=Math.round(pW(pg)*s);c.height=Math.round(pH(pg)*s);
       renderPage(x,pg,s,{all:true,grid:['#d5dde8','#aab6c6','#8495ad'],lw:[.06*MM,.12*MM,.2*MM],rand:RANDC,rw:.3*MM,minW:.6/s});
-      if(i)doc.addPage('a4','portrait');
-      doc.addImage(c.toDataURL('image/jpeg',.88),'JPEG',0,0,210,297,undefined,'FAST');
+      if(i)doc.addPage(fmt(pg),ori(pg));
+      doc.addImage(c.toDataURL('image/jpeg',.88),'JPEG',0,0,mmW(pg),mmH(pg),undefined,'FAST');
     });
     const m=B.composite?{created:Date.now(),title:'alle Stunden'}:metaOf(B.id),cl=classOf(B.composite?B.cls:m&&m.cls);
     const name=((m?new Date(m.created).toISOString().slice(0,10):'')+' '+(cl?cl.name+' ':'')+(m?m.title:'Stunde')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()+'.pdf';
@@ -1457,8 +1468,10 @@ async function importPDF(file){
       const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);
       const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
       await p.render({canvasContext:g,viewport:v}).promise;
-      const ar=c.height/c.width;let w=PW,h=PW*ar;if(h>PH){h=PH;w=PH/ar}
-      pages.push({id:uid(),tpl:'blank',bg:{src:c.toDataURL('image/jpeg',.85),x:(PW-w)/2,y:(PH-h)/2,w,h},s:[]});
+      // Hochformat: auf A4 einpassen; Querformat: eigene Seite in A4-quer-Breite mit dem Seitenverhältnis des PDFs
+      const ar=c.height/c.width,src=c.toDataURL('image/jpeg',.85);
+      if(ar<1){const w=LW,h=Math.round(LW*ar);pages.push({id:uid(),w,h,tpl:'blank',bg:{src,x:0,y:0,w,h},s:[]})}
+      else{let w=PW,h=PW*ar;if(h>PH){h=PH;w=PH/ar}pages.push({id:uid(),tpl:'blank',bg:{src,x:(PW-w)/2,y:(PH-h)/2,w,h},s:[]})}
       p.cleanup();
     }
     if(r.w==='new'){
@@ -1470,6 +1483,36 @@ async function importPDF(file){
     }
     toast(n+(n===1?' Seite':' Seiten')+' importiert'+(pdf.numPages>n?' (die ersten 60)':''),3500);
   }catch(e){console.error(e);toast('PDF konnte nicht gelesen werden: '+e.message,5000)}
+}
+
+// ===== GoodNotes-Notizbuch (.goodnotes) als neue Stunde: Striche bleiben einzeln bearbeitbar =====
+// Kein accept-Filter: iPadOS kennt die Endung .goodnotes oft nicht und würde die Datei sonst ausgrauen
+const gnPick=document.createElement('input');gnPick.type='file';gnPick.hidden=true;document.body.appendChild(gnPick);
+gnPick.addEventListener('change',()=>{const f=gnPick.files[0];gnPick.value='';if(f)importGoodNotes(f)});
+async function importGoodNotes(file,split=true){
+  if(!lib.cls){toast('Wähle zuerst in der Bibliothek eine Klasse.',4000);showLib();return}
+  if(/\.pdf$/i.test(file.name)){pdfFromLib=true;return importPDF(file)}
+  toast('GoodNotes-Datei wird gelesen …',60000);
+  try{
+    if(!window.GNImport)await loadScript('lib/gn-import.js');
+    await loadPdfJs();
+    const gn=await GNImport.parse(file);
+    if(!gn.pages.length)throw new Error('keine Seiten gefunden');
+    const r=await GNImport.toHeft(gn,{pdfjs:pdfjsLib,portraitW:PW,landscapeW:LW,uid,progress:(i,n)=>toast('Seite '+i+' von '+n+' …',60000)});
+    // Seiten, die in GoodNotes am selben Tag angelegt wurden, werden je eine Stunde mit diesem Datum.
+    // Eine früher angelegte Seite zwischen späteren (z. B. vorbereitetes Arbeitsblatt) bleibt bei der laufenden Stunde.
+    const st=r.stats,now=Date.now(),day=t=>{const d=new Date(t||0);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()},groups=[];
+    for(const p of r.pages){const g=groups[groups.length-1];if(g&&(!split||day(p._t)<=day(g.t)))g.pages.push(p);else groups.push({t:p._t,pages:[p]})}
+    let last=0,first=null;
+    for(const g of groups){const id=uid(),created=Math.max(g.t||now,last+1);last=created;   // Reihenfolge wie in GoodNotes
+     first=first||id;
+      const title=split&&g.t?dateTitle(new Date(g.t)):file.name.replace(/\.goodnotes$/i,'');
+      lib.books.push({id,title,cls:lib.cls,created,modified:now,np:g.pages.length});
+      await store.set('book:'+id,packBook({id,pages:g.pages}))}
+    saveLib();if(groups.length>1){flushAll();await openBook('class:'+lib.cls)}else await openBook(first);
+    const miss=[st.missing?st.missing+(st.missing===1?' Bild':' Bilder'):'',st.texts?st.texts+(st.texts===1?' Textfeld':' Textfelder'):''].filter(Boolean).join(' und ');
+    toast(st.pages+' Seiten mit '+st.strokes+' Strichen importiert'+(groups.length>1?', aufgeteilt in '+groups.length+' Stunden':'')+(miss?' – nicht übernommen: '+miss:''),6000);
+  }catch(e){console.error(e);toast('GoodNotes-Datei konnte nicht gelesen werden: '+e.message,6000)}
 }
 
 // ===== HTML-Applets: Datei (offline) oder Adresse (z. B. GeoGebra) =====
@@ -1756,7 +1799,7 @@ function finish(){
 
 // Finger-Gesten
 const OVER=110;
-function addPageEnd(){const n=B.pages.length,l=B.pages[n-1];pushUndo();B.pages=B.pages.concat([{id:uid(),tpl:l.tpl==='blank'&&l.bg?'karo':l.tpl,...(l._book?{_book:l._book}:{}),s:[]}]);changed();goPage(n);toast('Seite '+(n+1)+' angefügt')}
+function addPageEnd(){const n=B.pages.length,l=B.pages[n-1];pushUndo();B.pages=B.pages.concat([{id:uid(),...fmtOf(l),tpl:l.tpl==='blank'&&l.bg?'karo':l.tpl,...(l._book?{_book:l._book}:{}),s:[]}]);changed();goPage(n);toast('Seite '+(n+1)+' angefügt')}
 function drawOver(x){if(!gest||!gest.over)return;const p=Math.min(1,gest.over/OVER),t=p>=1?'Loslassen: neue Seite':'Weiterziehen für neue Seite';
   x.setTransform(DPR,0,0,DPR,0,0);x.font='600 14px system-ui,sans-serif';const w=x.measureText(t).width+44,cx=W/2,cy=H-96-Math.min(gest.over,OVER)*.25;
   x.globalAlpha=.4+.6*p;x.fillStyle=p>=1?'#1f5fe0':'rgba(22,24,28,.85)';x.beginPath();x.roundRect?x.roundRect(cx-w/2,cy-18,w,36,18):x.rect(cx-w/2,cy-18,w,36);x.fill();
@@ -1849,7 +1892,7 @@ const acts={
   undo(){if(!T||!T.undo.length)return;closeGraphPanel();T.redo.push(snapP());B.pages=T.undo.pop();sel=null;clampView();changed();draw(7)},
   redo(){if(!T||!T.redo.length)return;T.undo.push(snapP());B.pages=T.redo.pop();sel=null;clampView();changed();draw(7)},
   fit,
-  page(){const i=curPage()+1;pushUndo();B.pages.splice(i,0,{id:uid(),tpl:B.pages[i-1].tpl,_book:B.pages[i-1]._book,s:[]});changed();draw(7);goPage(i);toast('Seite '+(i+1)+' eingefügt')},
+  page(){const i=curPage()+1;pushUndo();B.pages.splice(i,0,{id:uid(),...fmtOf(B.pages[i-1]),tpl:B.pages[i-1].tpl==='blank'&&B.pages[i-1].bg?'karo':B.pages[i-1].tpl,_book:B.pages[i-1]._book,s:[]});changed();draw(7);goPage(i);toast('Seite '+(i+1)+' eingefügt')},
   math(){const b=bar.querySelector('[data-act=math]');popKind==='math'?closePop():openPop('math',b)},
   fs(){if(/iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document&&!document.fullscreenElement&&!document.webkitFullscreenElement&&!localStorage.getItem('hn-fstip')){localStorage.setItem('hn-fstip','1');toast('Tipp: Safari beendet Vollbild beim Wischen nach unten. Dauerhaft randlos: Teilen → „Zum Home-Bildschirm“ und die App von dort starten.',8000)}
     const D=document,el=D.documentElement;
@@ -2021,9 +2064,9 @@ async function chooseTpl(i){
   B.pages=B.pages.map((p,j)=>r.all||j===i?{...p,tpl:r.tpl}:p);changed();draw(7);refreshPanel(true);
 }
 function thumb(c,pg,cw){
-  const d=window.devicePixelRatio||1,w=cw,h=Math.round(w*PH/PW);
-  c.width=w*d;c.height=h*d;c.style.height=h+'px';
-  const x=c.getContext('2d'),s=w/PW*d;
+  const d=window.devicePixelRatio||1,w=Math.round(cw*pW(pg)/BW()),h=Math.round(w*pH(pg)/pW(pg));
+  c.width=w*d;c.height=h*d;c.style.height=h+'px';c.style.width=w+'px';
+  const x=c.getContext('2d'),s=w/pW(pg)*d;
   renderPage(x,pg,s,{all:false,grid:['#dde3ec','#dde3ec','#c5cfdc'],lw:[d/s,d/s,d/s],rand:'#f0b3b3',rw:d/s,minW:1.2/s*d});
 }
 onTap(pagesEl,b=>{
@@ -2034,7 +2077,7 @@ onTap(pagesEl,b=>{
   if(a==='del'&&B.composite&&B.pages.filter(p=>p._book===B.pages[i]._book).length<2){toast('Die letzte Seite einer Stunde kann hier nicht gelöscht werden.',3500);return}
   pushUndo();
   if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;const p=B.pages.splice(i,1)[0];B.pages.splice(j,0,p);changed();draw(7);refreshPanel(true);goPage(j);return}
-  if(a==='add'){B.pages.splice(i+1,0,{id:uid(),tpl:B.pages[i].tpl,_book:B.pages[i]._book,s:[]});changed();draw(7);refreshPanel(true);goPage(i+1);return}
+  if(a==='add'){B.pages.splice(i+1,0,{id:uid(),...fmtOf(B.pages[i]),tpl:B.pages[i].tpl==='blank'&&B.pages[i].bg?'karo':B.pages[i].tpl,_book:B.pages[i]._book,s:[]});changed();draw(7);refreshPanel(true);goPage(i+1);return}
   if(a==='del'){B.pages.splice(i,1);sel=null;clampView();changed();draw(7);refreshPanel(true);toast('Seite '+(i+1)+' gelöscht – Rückgängig holt sie zurück',3500)}
 },'[data-pa]');
 
@@ -2114,7 +2157,7 @@ function renderLib(){
   $('lBooks').innerHTML=(C&&books.length>1?`<button class="add" data-l="classDoc" style="margin:2px 0 8px"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>Alle Stunden als ein Dokument öffnen</button>`:'')+(C?(books.map(b=>`<div class="it${lib.tabs.includes(b.id)?' on':''}"><button class="nm" data-l="book" data-id="${b.id}">${esc(b.title)}<small>${b.np||2} Seiten · geändert ${fmtDate(b.modified)}${lib.tabs.includes(b.id)?' · geöffnet':''}</small></button><button class="more" data-l="bookMore" data-id="${b.id}" aria-label="Stunde bearbeiten">${dots}</button></div>`).join('')
     ||'<div class="emptyx">Noch keine Stunden. „Neue Stunde“ legt eine Stunde mit dem heutigen Datum an.</div>'):'<div class="emptyx">Wähle links eine Klasse.</div>');
   for(const b of libEl.querySelectorAll('[data-l=addClass]'))b.disabled=!Y;
-  for(const b of libEl.querySelectorAll('[data-l=addBook],[data-l=addPdf]'))b.disabled=!C;
+  for(const b of libEl.querySelectorAll('[data-l=addBook],[data-l=addPdf],[data-l=addGn]'))b.disabled=!C;
   $('lStore').textContent=storeText();
 }
 let persisted=false;
@@ -2167,6 +2210,7 @@ const libActs={
   },
   classDoc(){flushAll();openBook('class:'+lib.cls)},
   addPdf(){pdfFromLib=true;pdfPick.click()},
+  addGn(){gnPick.click()},
   export:exportBackup,
   import(){$('impFile').click()},
   cloud(){cloudDialog()}
@@ -2372,6 +2416,7 @@ function mergeStrokes(Bs,L,R){const key=s=>JSON.stringify(s),cnt=a=>{const m=new
 }
 function mergePage(b,l,r){b=b||{};const o={id:r.id};
   const tpl=pick3(b.tpl,l.tpl,r.tpl),bg=pick3(b.bg,l.bg,r.bg),app=mergeIds(b.app,l.app,r.app),img=mergeIds(b.img,l.img,r.img);
+  const w=pick3(b.w,l.w,r.w),h=pick3(b.h,l.h,r.h);if(w)o.w=w,o.h=h;
   if(tpl)o.tpl=tpl;if(bg)o.bg=bg;if(app.length)o.app=app;if(img.length)o.img=img;o.s=mergeStrokes(b.s,l.s,r.s);return o}
 function mergeBook(Bs,L,R){
   const bp=new Map((Bs.pages||[]).map(p=>[p.id,p])),lp=new Map((L.pages||[]).map(p=>[p.id,p]));

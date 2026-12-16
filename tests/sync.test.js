@@ -68,7 +68,7 @@ const nStrokes = pg => pg.evaluate(() => { const b = window.__hn.book(); return 
   ok(await badge(A.pg) === 'ok', 'A nach Anmeldung: ' + await badge(A.pg));
   // Bild einfügen
   await A.pg.evaluate(() => document.querySelectorAll('input[type=file]').forEach((e, i) => e.dataset.i = i));
-  const inputs = await A.pg.$$('input[type=file][accept="image/*"]');
+  const inputs = await A.pg.$$('input[type=file][accept^="image/*"]');
   await inputs[0].setInputFiles(process.argv[3]); await A.pg.waitForTimeout(800);
   await stroke(A.pg);
   ok(['wait', 'busy'].includes(await badge(A.pg)), 'A nach Strich: wartet (' + await badge(A.pg) + ')');
@@ -123,7 +123,7 @@ const nStrokes = pg => pg.evaluate(() => { const b = window.__hn.book(); return 
   await stroke(A.pg, 180); await A.pg.waitForTimeout(900);
   const nA3 = await nStrokes(A.pg);
   await B.pg.evaluate(() => { window.__hn.book().pages[0].s.shift(); window.__hn.changed() });
-  await stroke(B.pg, 240); await B.pg.click('[data-act=page]'); await B.pg.waitForTimeout(900);
+  await stroke(B.pg, 240); await B.pg.click('[data-act=panel]'); await B.pg.waitForTimeout(300); await B.pg.click('#pages [data-pa=add]'); await B.pg.click('[data-act=panel]'); await B.pg.waitForTimeout(900);
   const nB3 = await nStrokes(B.pg), pB = await B.pg.evaluate(() => window.__hn.book().pages.length);
   await B.pg.evaluate(() => window.__hn.sync()); await B.pg.waitForTimeout(300);
   await A.ctx.setOffline(false); await A.pg.waitForTimeout(3000);
