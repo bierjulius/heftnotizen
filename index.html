@@ -1070,7 +1070,7 @@ const mkP=V=>({p:polyPts(V),sh:{k:'poly',v:V.flat()}});
 function recognize(p){
   const L=plen(p),n=p.length/3;if(n<6)return null;
   const sx=p[0],sy=p[1],ex=p[p.length-3],ey=p[p.length-2];
-  if(Math.hypot(ex-sx,ey-sy)>Math.max(.2*L,8*MM))return null;           // nicht geschlossen
+  if(Math.hypot(ex-sx,ey-sy)>Math.max(.2*L,3*MM))return null;           // nicht geschlossen (kleine Bögen bleiben offen)
   const q=resample(p);let cx=0,cy=0,m=q.length/3,a=1e9,b=1e9,c=-1e9,d=-1e9;
   for(let i=0;i<q.length;i+=3){cx+=q[i];cy+=q[i+1];a=Math.min(a,q[i]);c=Math.max(c,q[i]);b=Math.min(b,q[i+1]);d=Math.max(d,q[i+1])}
   cx/=m;cy/=m;
@@ -1122,7 +1122,7 @@ function fitSpline(p){   // deutlich gekrümmte, offene Kurve -> Spline, sonst n
   const P=[];for(let i=0;i<p.length;i+=3)P.push([p[i],p[i+1]]);if(P.length<6)return null;
   const a=P[0],b=P[P.length-1],ch=Math.hypot(b[0]-a[0],b[1]-a[1]);let md=0;
   for(const q of P)md=Math.max(md,segD(q[0],q[1],{x:a[0],y:a[1]},{x:b[0],y:b[1]}));
-  const L=plen(p);if(L<15*MM||md<4*MM||md<.1*Math.max(ch,L*.5))return null;
+  const L=plen(p);if(L<10*MM||md<2.5*MM||md<.06*Math.max(ch,L*.5))return null;   // auch flache und kleine Bögen
   // So wenige Punkte wie möglich: ab 3 Punkten aufwärts den ersten Spline nehmen, der nah genug an der Zeichnung liegt
   const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
   const at=t=>{const d=t*cum[cum.length-1];let i=1;while(i<cum.length-1&&cum[i]<d)i++;return P[i]};
@@ -2717,7 +2717,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v33';
+const APP_V='v34';
 $('lVer').textContent='Version '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
