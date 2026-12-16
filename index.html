@@ -88,7 +88,6 @@ body.empty #bar>*{visibility:hidden}
     <button data-act="image" aria-label="Bild einfügen" title="Bild oder Foto einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
     <button data-act="applet" aria-label="Applet einfügen" title="HTML-Applet oder GeoGebra einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M9.5 12l-2.5 2.5 2.5 2.5M14.5 12l2.5 2.5-2.5 2.5"/></svg></button>
     <button data-act="pdfin" aria-label="PDF importieren" title="PDF importieren"><svg viewBox="0 0 24 24"><path d="M10 21.5H4.5v-19h9l4.5 4.5V11"/><path d="M13.5 2.5V7H18"/><text x="16.6" y="20.6" text-anchor="middle" font-size="8.4" font-weight="900" font-family="system-ui,sans-serif" fill="currentColor" stroke="none" letter-spacing="-.4">PDF</text></svg></button>
-    <button data-act="pdfout" aria-label="Als PDF teilen oder sichern" title="Stunde als PDF teilen oder sichern"><svg viewBox="0 0 24 24"><path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/></svg></button>
   </div>
   <div class="grp end">
     <button data-act="prev" aria-label="Letztes Jahr" title="Letztes Jahr: Stunden der zugeordneten Vorjahresklasse öffnen, nochmal tippen springt zurück. Lange drücken: andere Klasse zuordnen"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
@@ -130,6 +129,7 @@ body.empty #bar>*{visibility:hidden}
 #selmenu .sw{width:36px;height:40px}#selmenu .sw i{width:20px;height:20px}
 #selmenu .del{color:var(--red)}
 #selmenu .take{display:none;background:var(--accent,#1a4fd6);color:#fff;border-radius:9px;padding:0 12px}#selmenu.pv .take{display:inline-flex;align-items:center}
+@keyframes lpp{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}.lpp{animation:lpp .35s ease-out}
 #pastemenu{position:absolute;display:none;padding:4px;border-radius:12px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.22);z-index:5}#pastemenu.on{display:flex}#pastemenu .txt{height:40px}
 .timer{position:absolute;left:0;top:0;z-index:4;background:var(--card);border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.25);padding:0 6px 6px;touch-action:none;min-width:236px}
 .timer .th{display:flex;align-items:center;justify-content:space-between;height:34px;padding-left:8px;color:var(--mut);font-size:13px;cursor:grab}
@@ -333,7 +333,11 @@ function cleanGr(g){if(!g||typeof g!=='object'||typeof g.t!=='string'||!g.cs||ty
   const P={};for(const [k,v] of Object.entries(g.P))if(/^[a-z]$/.test(k)&&Number.isFinite(+v))P[k]=+v;
   return{id:String(g.id||uid()),t:g.t.slice(0,200),P,cs}}
 const extra=s=>{const h=cleanSh(s.sh),g=cleanGr(s.gr);return{...(s.g?{g:1}:{}),...(s.cs?{cs:s.cs}:{}),...(h?{sh:h}:{}),...(g?{gr:g}:{})}};
-function packBook(b){return{id:b.id,pages:b.pages.map(p=>({id:p.id,...(p.tpl&&p.tpl!=='karo'?{tpl:p.tpl}:{}),...(p.bg?{bg:{src:p.bg.src,x:p.bg.x,y:p.bg.y,w:p.bg.w,h:p.bg.h}}:{}),...(p.app&&p.app.length?{app:p.app.map(a=>({id:a.id,kind:a.kind,src:a.src,name:a.name,x:a.x,y:a.y,w:a.w,h:a.h,...(a.k?{k:a.k}:{}),...(a.snap?{snap:a.snap}:{})}))}:{}),...(p.img&&p.img.length?{img:p.img.map(m=>({id:m.id,src:m.src,x:m.x,y:m.y,w:m.w,h:m.h,...(m.r?{r:m.r}:{})}))}:{}),s:p.s.map(s=>({t:s.t,c:s.c,w:s.w,...extra(s),p:s.p.map((n,i)=>i%3===2?Math.round(n*100)/100:Math.round(n*10)/10)}))}))}}
+function packBook(b){return{id:b.id,pages:b.pages.map(p=>({id:p.id,...(p.tpl&&p.tpl!=='karo'?{tpl:p.tpl}:{}),...(p.bg?{bg:{src:p.bg.src,x:p.bg.x,y:p.bg.y,w:p.bg.w,h:p.bg.h}}:{}),...(p.app&&p.app.length?{app:p.app.map(a=>({id:a.id,kind:a.kind,src:a.src,name:a.name,x:a.x,y:a.y,w:a.w,h:a.h,...(a.k?{k:a.k}:{}),...(a.snap?{snap:a.snap}:{})}))}:{}),...(p.img&&p.img.length?{img:p.img.map(m=>({id:m.id,src:m.src,x:m.x,y:m.y,w:m.w,h:m.h,...(m.r?{r:m.r}:{})}))}:{}),s:p.s.map(packS)}))}}
+// Gepackte Striche merken: große Stunden werden beim Speichern nicht jedes Mal komplett neu gerundet
+const packMemo=new WeakMap();
+function packS(s){const m=packMemo.get(s);if(m&&m.p===s.p&&m.n===s.p.length&&m.c===s.c&&m.w===s.w&&m.t===s.t&&m.sh===s.sh&&m.gr===s.gr&&m.cs===s.cs&&m.g===s.g)return m.o;
+  const o={t:s.t,c:s.c,w:s.w,...extra(s),p:s.p.map((n,i)=>i%3===2?Math.round(n*100)/100:Math.round(n*10)/10)};packMemo.set(s,{p:s.p,n:s.p.length,c:s.c,w:s.w,t:s.t,sh:s.sh,gr:s.gr,cs:s.cs,g:s.g,o});return o}
 function unpackBook(d){
   const pages=(d&&Array.isArray(d.pages)?d.pages:[]).map(p=>({id:p.id||uid(),tpl:TPL[p.tpl]?p.tpl:'karo',...(p.bg&&typeof p.bg.src==='string'&&p.bg.src.startsWith('data:image/')?{bg:{src:p.bg.src,x:+p.bg.x||0,y:+p.bg.y||0,w:+p.bg.w||PW,h:+p.bg.h||PH}}:{}),...(Array.isArray(p.app)?{app:p.app.filter(a=>a&&(a.kind==='html'||a.kind==='url'||a.kind==='ggb')&&typeof a.src==='string').map(a=>({id:a.id||uid(),kind:a.kind,src:a.src,name:String(a.name||''),x:+a.x||0,y:+a.y||0,w:+a.w||400,h:+a.h||300,...(+a.k>0?{k:+a.k}:{}),...(typeof a.snap==='string'&&a.snap.startsWith('data:image/')?{snap:a.snap}:{})}))}:{}),...(Array.isArray(p.img)?{img:p.img.filter(m=>m&&typeof m.src==='string'&&m.src.startsWith('data:image/')).map(m=>({id:m.id||uid(),src:m.src,x:+m.x||0,y:+m.y||0,w:+m.w||100,h:+m.h||100,...(+m.r?{r:+m.r}:{})}))}:{}),s:(Array.isArray(p.s)?p.s:[])
     .filter(s=>s&&Array.isArray(s.p)&&s.p.length>=3&&s.p.length%3===0)
@@ -368,8 +372,9 @@ function saveComposite(b){
 }
 function saveBook(b,now){
   if(!b)return;clearTimeout(bookT.get(b.id));
-  if(b.composite){const f=()=>{bookT.delete(b.id);saveComposite(b)};if(now)f();else bookT.set(b.id,setTimeout(f,700));return}
-  const f=()=>{bookT.delete(b.id);const m=metaOf(b.id);if(m){m.modified=Date.now();m.np=b.pages.length;saveLib()}store.set('book:'+b.id,packBook(b)).catch(err);cloudSoon()};
+  if(b.composite){const f=()=>{if(!now&&act&&(act.k==='draw'||act.k==='erase'||act.k==='laser')){bookT.set(b.id,setTimeout(f,400));return}bookT.delete(b.id);saveComposite(b)};if(now)f();else bookT.set(b.id,setTimeout(f,700));return}
+  const f=()=>{if(!now&&act&&(act.k==='draw'||act.k==='erase'||act.k==='laser')){bookT.set(b.id,setTimeout(f,400));return}   // nicht mitten im Strich speichern
+    bookT.delete(b.id);const m=metaOf(b.id);if(m){m.modified=Date.now();m.np=b.pages.length;saveLib()}store.set('book:'+b.id,packBook(b)).catch(err);cloudSoon()};
   if(now)f();else bookT.set(b.id,setTimeout(f,700));
 }
 function flushAll(){for(const [id,t] of bookT){clearTimeout(t);const o=open.get(id);if(o)saveBook(o.book,true)}storeView();saveLib(true)}
@@ -643,11 +648,11 @@ function uniform(p,st){const r=[p[0],p[1],0];let acc=0;
 function isScribble(p){
   const L=plen(p);if(L<20*MM)return false;                // mindestens 2 cm Weg
   let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=3){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}
-  if(L<1.5*((c-a)+(d-b)))return false;
+  if(L<4.5*((c-a)+(d-b)))return false;                   // sehr dicht hin und her, nicht wie Schrift
   const q=uniform(p,MM),n=q.length/3,W=3,dir=i=>{const x=q[(i+W)*3]-q[i*3],y=q[(i+W)*3+1]-q[i*3+1],l=Math.hypot(x,y)||1;return[x/l,y/l]};
   let rev=0,last=-9;
   for(let i=W;i+W<n;i++){const u=dir(i-W),v=dir(i);if(u[0]*v[0]+u[1]*v[1]<-.5&&i-last>4){rev++;last=i}}
-  return rev>=5;
+  return rev>=8;
 }
 function scribbleErase(pi,sc){
   const p=sc.p;if(!isScribble(p))return false;
@@ -655,8 +660,9 @@ function scribbleErase(pi,sc){
   for(const s of pg.s){const q=s.b;if(q[2]<a||q[0]>c||q[3]<b||q[1]>d)continue;
     const sp=s.p,n=sp.length/3;let inside=0,near=false;const lim=s.w/2+sc.w/2+1.5*MM;
     for(let i=0;i<n;i++){const x=sp[i*3],y=sp[i*3+1];if(x>=a-m&&x<=c+m&&y>=b-m&&y<=d+m)inside++}
-    if(inside<n*.5)continue;
-    for(let i=0;i<n&&!near;i+=Math.max(1,n>>5)){const x=sp[i*3],y=sp[i*3+1];for(let j=3;j<p.length;j+=3)if(segD(x,y,{x:p[j-3],y:p[j-2]},{x:p[j],y:p[j+1]})<lim){near=true;break}}
+    if(inside<n*.7)continue;
+    let cnt=0,tot=0;for(let i=0;i<n;i+=Math.max(1,n>>5)){tot++;const x=sp[i*3],y=sp[i*3+1];for(let j=3;j<p.length;j+=3)if(segD(x,y,{x:p[j-3],y:p[j-2]},{x:p[j],y:p[j+1]})<lim){cnt++;break}}
+    near=cnt>=tot*.6;   // der Strich muss wirklich überkritzelt sein
     if(near)hit.push(s);
   }
   if(!hit.length)return false;
@@ -1760,7 +1766,7 @@ let pasteT=0;
 function gStart(){
   const P=[...touches.values()],c=cen(P);
   if(!tap){tap={t:performance.now(),n:0,mv:false,p:c};const tp=tap;clearTimeout(pasteT);
-    if(clip&&!sel)pasteT=setTimeout(()=>{if(tap===tp&&tp.n===1&&!tp.mv&&touches.size===1){tp.lp=1;showPaste(tp.p.sx,tp.p.sy)}},550)}
+    if(clip&&!sel)pasteT=setTimeout(()=>{if(tap===tp&&tp.n===1&&!tp.mv&&touches.size===1){tp.lp=1;showPaste(tp.p.sx,tp.p.sy);lpSignal(pasteEl)}},LP_MS)}
   tap.n=Math.max(tap.n,P.length);
   gest={v:{x:view.x,y:view.y,z:view.z},c,d:P.length>1?dist(P[0],P[1]):0};
   lastC={sx:c.sx,sy:c.sy,t:performance.now()};vel={x:0,y:0};
@@ -1898,8 +1904,8 @@ function openPop(kind,anchor,slot){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
     const ic={geo:'<path d="M2 18h20L12 7z"/><path d="M8.2 18a3.8 3.8 0 017.6 0"/><path d="M5 18v-1.5M8 18v-1M16 18v-1M19 18v-1.5"/>',cmp:'<circle cx="12" cy="4.5" r="1.6"/><path d="M11.2 6L6 20.5M12.8 6L18 20.5M8.6 13.5h6.8"/>',
-      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
-    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false]];if(clip)it.push(['paste','Einfügen',false]);
+      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',pdfout:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
+    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false],['pdfout','Als PDF teilen oder sichern',false]];if(clip)it.push(['paste','Einfügen',false]);
     pop.innerHTML='<div class="mi">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24">${ic[a]}</svg></button>`).join('')+'</div>';}
   pop.classList.add('on');
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth;
@@ -1929,12 +1935,16 @@ onTap(pop,b=>{
 document.addEventListener('pointerdown',e=>{if(pop.classList.contains('on')&&!pop.contains(e.target)&&!e.target.closest('[data-act=math]'))closePop()},true);
 // Langes Drücken auf Farbe, Stärke oder Radierer
 let lpT=0,lpFired=false,lpPos=null;
+const LP_MS=450;   // überall gleich langes Drücken
+// Kleines Signal, wenn ein Langdruck-Menü aufgeht: Knopf pulsiert, auf dem iPad (iOS 18) zusätzlich ein Haptik-Tick
+const hapEl=(()=>{const l=document.createElement('label');l.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';l.setAttribute('aria-hidden','true');const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);return l})();
+function lpSignal(el){try{hapEl.click()}catch(_){}try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}if(el){el.classList.remove('lpp');void el.offsetWidth;el.classList.add('lpp');setTimeout(()=>el.classList.remove('lpp'),400)}}
 bar.addEventListener('pointerdown',e=>{
   const b=e.target.closest('[data-col],[data-wid],[data-tool=eraser],[data-act=prev]');clearTimeout(lpT);lpFired=false;if(!b)return;lpPos={x:e.clientX,y:e.clientY};
-  lpT=setTimeout(()=>{lpFired=true;const d=b.dataset;
+  lpT=setTimeout(()=>{lpFired=true;lpSignal(b);const d=b.dataset;
     if(d.act==='prev'){if(B)prevYear(true);return}
     if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}openPop('color',b,d.col)}else if(d.wid){if(isM())mwid=+d.wid;else if(isE())esize=+d.wid;else{wid=+d.wid;tool='pen'}openPop('width',b,d.wid)}else{tool='eraser';openPop('eraser',b)}
-    buttons()},450);
+    buttons()},LP_MS);
 });
 bar.addEventListener('pointermove',e=>{if(lpPos&&Math.hypot(e.clientX-lpPos.x,e.clientY-lpPos.y)>12)clearTimeout(lpT)});
 bar.addEventListener('pointerup',()=>clearTimeout(lpT),true);bar.addEventListener('pointercancel',()=>clearTimeout(lpT));
@@ -2539,7 +2549,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v21';
+const APP_V='v22';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
