@@ -1446,6 +1446,41 @@ async function exportPDF(){
   }catch(e){console.error(e);toast('PDF-Export fehlgeschlagen: '+e.message,5000)}
 }
 
+// ===== Stunde als GoodNotes-Datei (.goodnotes): Striche und Bilder bleiben in GoodNotes einzeln bearbeitbar =====
+// Papier (Karo usw.), PDF-Hintergründe und Applet-Bilder kommen als Hintergrund-PDF mit, eine Seite je Heftseite.
+async function exportGoodNotes(){
+  if(!B)return;flushAll();
+  toast('GoodNotes-Datei wird erstellt …',60000);
+  try{
+    if(!window.jspdf)await loadScript('lib/jspdf.umd.min.js');
+    if(!window.GNExport)await loadScript('lib/gn-export.js');
+    await refreshSnaps();await imagesReady(B.pages);
+    const mm=v=>v/MM,ori=p=>pW(p)>pH(p)?'landscape':'portrait',fmt=p=>[mm(pW(p)),mm(pH(p))];
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:fmt(B.pages[0]),orientation:ori(B.pages[0]),compress:true});
+    const GRID=['#d5dde8','#aab6c6','#8495ad'],GW=[.06,.12,.2],imgType=src=>/^data:image\/png/.test(src)?'PNG':'JPEG';
+    const pages=[];
+    for(let i=0;i<B.pages.length;i++){
+      const pg=B.pages[i];if(i)doc.addPage(fmt(pg),ori(pg));
+      if(pg.bg)doc.addImage(pg.bg.src,imgType(pg.bg.src),mm(pg.bg.x),mm(pg.bg.y),mm(pg.bg.w),mm(pg.bg.h),undefined,'FAST');
+      const P=paper(pg.tpl||'karo',pg);
+      for(let k=0;k<3;k++){doc.setDrawColor(GRID[k]);doc.setLineWidth(GW[k]);
+        for(const [px,c] of P.v)if(c===k)doc.line(mm(px),mm(P.y0),mm(px),mm(P.y1));
+        for(const [py,c] of P.h)if(c===k)doc.line(mm(P.x0),mm(py),mm(P.x1),mm(py))}
+      if(P.rand!=null){doc.setDrawColor(RANDC);doc.setLineWidth(.3);doc.line(mm(P.rand),mm(P.y0),mm(P.rand),mm(P.y1))}
+      for(const a of pg.app||[])if(a.snap)doc.addImage(a.snap,imgType(a.snap),mm(a.x),mm(a.y),mm(a.w),mm(a.h),undefined,'FAST');
+      const images=[];
+      for(const im of pg.img||[]){const data=new Uint8Array(await (await fetch(im.src)).arrayBuffer());images.push({data,cx:mm(im.x+im.w/2),cy:mm(im.y+im.h/2),w:mm(im.w),h:mm(im.h),r:im.r||0})}
+      const strokes=pg.s.map(s=>{const p=[];for(let k=0;k<s.p.length;k+=3)p.push(mm(s.p[k]),mm(s.p[k+1]));return{c:/^#[0-9a-f]{6}$/i.test(s.c)?s.c:'#141414',w:mm(s.w),hl:s.t==='m',p}});
+      pages.push({w:mm(pW(pg)),h:mm(pH(pg)),images,strokes});
+    }
+    const m=B.composite?{created:Date.now(),title:'alle Stunden'}:metaOf(B.id),cl=classOf(B.composite?B.cls:m&&m.cls);
+    const title=((cl?cl.name+' ':'')+(m?m.title:'Stunde')).trim();
+    const blob=await GNExport.build({title,bgPdf:new Uint8Array(doc.output('arraybuffer')),pages});
+    const name=((m?new Date(m.created).toISOString().slice(0,10)+' ':'')+title).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()+'.goodnotes';
+    await giveFile(blob,name,'application/octet-stream');
+  }catch(e){console.error(e);toast('GoodNotes-Export fehlgeschlagen: '+e.message,5000)}
+}
+
 // ===== PDF importieren: als neue Stunde oder hinter der aktuellen Seite =====
 const pdfPick=document.createElement('input');pdfPick.type='file';pdfPick.accept='application/pdf,.pdf';pdfPick.hidden=true;document.body.appendChild(pdfPick);
 pdfPick.addEventListener('change',()=>{const f=pdfPick.files[0];pdfPick.value='';if(f)importPDF(f)});
@@ -1909,7 +1944,7 @@ const acts={
     const D=document,el=D.documentElement;
     if(D.fullscreenElement||D.webkitFullscreenElement){(D.exitFullscreen||D.webkitExitFullscreen).call(D)}
     else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500));else toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500)}},
-  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
+  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),gnout:()=>exportGoodNotes(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
   panel(){pagesEl.classList.toggle('on');refreshPanel(true);buttons()},
   prev:f=>prevYear(f===true)
 };
@@ -1957,8 +1992,8 @@ function openPop(kind,anchor,slot){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
     const ic={geo:'<path d="M2 18h20L12 7z"/><path d="M8.2 18a3.8 3.8 0 017.6 0"/><path d="M5 18v-1.5M8 18v-1M16 18v-1M19 18v-1.5"/>',cmp:'<circle cx="12" cy="4.5" r="1.6"/><path d="M11.2 6L6 20.5M12.8 6L18 20.5M8.6 13.5h6.8"/>',
-      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',pdfout:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
-    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false],['pdfout','Als PDF teilen oder sichern',false]];if(clip)it.push(['paste','Einfügen',false]);
+      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',pdfout:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',gnout:'<path d="M6 3h12v18H6z"/><path d="M9 3v18"/><path d="M13.5 16V8.5M11 11l2.5-2.5L16 11"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
+    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false],['pdfout','Als PDF teilen oder sichern',false],['gnout','Als GoodNotes-Datei teilen oder sichern',false]];if(clip)it.push(['paste','Einfügen',false]);
     pop.innerHTML='<div class="mi">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24">${ic[a]}</svg></button>`).join('')+'</div>';}
   pop.classList.add('on');
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth;
