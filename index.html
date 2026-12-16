@@ -2192,7 +2192,7 @@ const acts={
     const D=document,el=D.documentElement;
     if(D.fullscreenElement||D.webkitFullscreenElement){(D.exitFullscreen||D.webkitExitFullscreen).call(D)}
     else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500));else toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500)}},
-  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),gnout:()=>exportGoodNotes(),share:()=>shareDialog(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),calc:()=>{const u='https://classpad.net/note/#/tools/math',w=window.open(u,'classpad');if(!w)location.href=u},dim:()=>{tool=tool==='dim'?'pen':'dim';closePop();buttons();if(tool==='dim')toast('Bemaßung: Strecke oder Winkel mit dem Stift nachfahren, Fläche schraffieren',3500)},paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
+  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),gnout:()=>exportGoodNotes(),share:()=>shareDialog(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),calc:()=>{const u='https://classpad.net/note/#/tools/math',w=window.open('','classpad');if(!w){location.href=u;return}let fresh=false;try{fresh=w.location.href==='about:blank'}catch(_){}if(fresh)w.location.href=u;w.focus()},dim:()=>{tool=tool==='dim'?'pen':'dim';closePop();buttons();if(tool==='dim')toast('Bemaßung: Strecke oder Winkel mit dem Stift nachfahren, Fläche schraffieren',3500)},paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
   panel(){pagesEl.classList.toggle('on');refreshPanel(true);buttons()},
   prev:f=>prevYear(f===true)
 };
@@ -2898,8 +2898,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v50';
-const APP_VER='1.4.3';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v51';
+const APP_VER='1.4.4';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
