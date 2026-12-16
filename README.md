@@ -6,10 +6,11 @@ Notiz-App für den Mathematikunterricht, die im Browser läuft (iPad mit Apple P
 - Stundenhefte nach Schuljahr → Klasse → Stunde, Tabs für geöffnete Stunden
 - Stift, Textmarker, Radierer (ganzer Strich/präzise), Lasso, Laserpointer, Formerkennung
 - Geodreieck, Zirkel, Koordinatensystem, Funktionsgraph aus Term, Timer/Stoppuhr, Bilder
-- PDF importieren und beschreiben, Stunde als PDF exportieren
+- PDF importieren und beschreiben, Stunde als PDF exportieren (Querformat-Seiten bleiben quer, 297 mm breit)
+- GoodNotes-Notizbuch (.goodnotes) importieren: Striche, Farben, Textmarker, Formen, Bilder und PDF-Hintergründe; jede Seite bleibt einzeln bearbeitbar, aufgeteilt in Stunden nach dem Tag, an dem die Seiten angelegt wurden
 - HTML-Applets (eigene Datei oder Adresse, z. B. GeoGebra) mit Bedienen/Schreiben-Umschalter
 
-Mitgelieferte Bibliotheken in `lib/`: pdf.js (Apache 2.0) und jsPDF (MIT).
+Mitgelieferte Bibliotheken in `lib/`: pdf.js (Apache 2.0) und jsPDF (MIT). `lib/gn-import.js` liest das GoodNotes-Format; es ist nicht offiziell dokumentiert und kann sich mit GoodNotes-Updates ändern (getestet mit GoodNotes 6, Schema 24).
 - Notizen bleiben im Browser des jeweiligen Geräts; Austausch über „Sicherung speichern/laden“
 
 Die App besteht aus statischen Dateien und wird über GitHub Pages ausgeliefert.
