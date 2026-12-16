@@ -65,7 +65,7 @@ body.empty #bar>*{visibility:hidden}
     <button data-tool="pen" aria-label="Stift" title="Stift"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
     <button data-tool="marker" aria-label="Textmarker" title="Textmarker"><svg viewBox="0 0 24 24"><path d="M7 14l8-8 3 3-8 8H7z"/><path d="M7 17l-2 3h5"/></svg></button>
     <button data-tool="eraser" aria-label="Radierer" title="Radierer"><svg viewBox="0 0 24 24"><path d="M9 19l-4-4 9-9 5 5-8 8z"/><path d="M9 19h11"/><path d="M9.5 10.5l4 4"/></svg></button>
-    <button data-tool="laser" aria-label="Laserpointer" title="Laserpointer: Strich verblasst"><svg viewBox="0 0 24 24"><path d="M4 20l9-9"/><path d="M15 4v3M20 9h-3M18.5 5.5l-2 2"/><circle cx="14.5" cy="9.5" r="1.6" fill="currentColor"/></svg></button>
+    <button data-tool="laser" aria-label="Laserpointer" title="Laserpointer: Strich verblasst"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6" fill="#e0201a" stroke="#e0201a"/><circle cx="12" cy="12" r="6" stroke="#e0201a" stroke-opacity=".55"/><circle cx="12" cy="12" r="9.5" stroke="#e0201a" stroke-opacity=".25"/></svg></button>
     <button data-tool="lasso" aria-label="Lasso" title="Lasso: auswählen und verschieben"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 2.5 9 5.5S17 15 12 15c-2 0-3.8-.4-5.2-1" stroke-dasharray="2.6 2.6"/><path d="M6.8 14C4.4 13 3 11.4 3 9.5 3 6.5 7 4 12 4"/><path d="M6.8 14c-1 1.4-.6 3 1 3.6 1.4.5 1.5 2 .2 3"/></svg></button>
   </div>
   <div class="grp">
@@ -2539,7 +2539,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v20';
+const APP_V='v21';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
