@@ -229,6 +229,14 @@ body.empty #bar>*{visibility:hidden}
 #dlg input[type=text]{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:0 12px;-webkit-user-select:text;user-select:text}
 #dlg label.ck{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;margin:12px 0}
 #dlg label.ck input{width:22px;height:22px;margin:0}
+#dlg .sl{margin:16px 0 6px;font-size:13px;font-weight:600;color:var(--mut)}
+#dlg .seg{display:flex;background:var(--bar2);border-radius:11px;padding:3px;gap:3px}
+#dlg .seg label{flex:1;margin:0;position:relative;display:block}
+#dlg .seg input{position:absolute;opacity:0;pointer-events:none}
+#dlg .seg span{display:flex;align-items:center;justify-content:center;height:38px;padding:0 8px;border-radius:9px;font-size:14px;color:var(--ink);text-align:center;cursor:pointer;white-space:nowrap}
+#dlg .seg input:checked+span{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.16);font-weight:600}
+#dlg .sh{font-size:12.5px;color:var(--mut);margin:6px 2px 0;min-height:1em}
+#dlg [hidden]{display:none!important}
 #dlg .bt{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
 #dlg .bt button{background:var(--bar2);height:42px}
 #dlg .bt button.pri{background:var(--acc);color:#fff}
@@ -1488,10 +1496,13 @@ async function exportPDF(PG=B&&PG,part=false){
 // ===== Teilen: ein Dialog für alle Exporte, mit Seitenauswahl =====
 function parsePages(t,n){const out=new Set();for(const part of String(t).split(/[,;\s]+/)){const m=part.match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);if(!m)continue;let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let k=Math.max(1,a);k<=Math.min(n,b);k++)out.add(k-1)}return[...out].sort((a,b)=>a-b)}
 async function shareDialog(){
-  if(!B)return;const n=B.pages.length,c=curPage(),opts={all:'Alle Seiten ('+n+')',cur:'Nur die aktuelle Seite ('+(c+1)+')'};
-  const lb=B.composite&&B.pages[c]._book,lm=lb&&metaOf(lb);if(lm)opts.lesson='Nur die Stunde „'+lm.title+'“';
-  opts.range='Seiten auswählen …';
-  const r=await ask({title:'Teilen oder sichern',fields:[{k:'f',type:'radio',opts:{pdf:'PDF',gn:'GoodNotes-Datei (Striche bleiben bearbeitbar)'},value:lib.shareF||'pdf'},{k:'w',type:'radio',opts,value:'all'},{k:'rg',type:'area',label:'Seiten (bei „Seiten auswählen“)',value:'',ph:'z. B. 1-3, 5'}],ok:'Teilen'});
+  if(!B)return;const n=B.pages.length,c=curPage(),opts={all:'Alle ('+n+')',cur:'Diese Seite'};
+  const lb=B.composite&&B.pages[c]._book,lm=lb&&metaOf(lb);if(lm)opts.lesson='Diese Stunde';
+  opts.range='Auswahl';
+  const r=await ask({title:'Teilen',fields:[
+    {k:'f',type:'seg',label:'Format',opts:{pdf:'PDF',gn:'GoodNotes'},value:lib.shareF||'pdf',hint:{pdf:'Zum Ausdrucken, Verschicken und Ablegen',gn:'Striche und Bilder bleiben in GoodNotes bearbeitbar'}},
+    {k:'w',type:'seg',label:'Seiten',opts,value:'all',hint:{all:'',cur:'Seite '+(c+1)+' von '+n,lesson:lm?'„'+lm.title+'“':'',range:''}},
+    {k:'rg',type:'area',label:'Welche Seiten?',value:'',ph:'z. B. 1-3, 5',showIf:['w','range']}],ok:'Teilen'});
   if(!r)return;lib.shareF=r.f;saveLib();
   let idx;if(r.w==='cur')idx=[c];else if(r.w==='lesson')idx=B.pages.map((p,i)=>p._book===lb?i:-1).filter(i=>i>=0);else if(r.w==='range'||(r.w==='all'&&r.rg.trim())){idx=parsePages(r.rg,n);if(!idx.length){toast('Keine gültigen Seiten angegeben, z. B. 1-3, 5',3500);return}}else idx=null;
   const PG=idx?idx.map(i=>B.pages[i]):B.pages,part=!!idx&&idx.length<n;
@@ -2663,9 +2674,11 @@ let dlgOpen=false;
 function ask({title,text,fields=[],ok='OK',danger=false,extra,extra2}){
   return new Promise(res=>{
     const dlg=$('dlg'),form=dlg.querySelector('form');dlgOpen=true;
-    form.innerHTML=`<h3>${esc(title)}</h3>`+(text?`<p>${esc(text)}</p>`:'')+fields.map(f=>f.type==='radio'
+    form.innerHTML=`<h3>${esc(title)}</h3>`+(text?`<p>${esc(text)}</p>`:'')+fields.map(f=>f.type==='seg'
+      ?`<div class="sl">${esc(f.label)}</div><div class="seg">`+Object.entries(f.opts).map(([v,l])=>`<label><input type="radio" name="${f.k}" value="${v}"${v===f.value?' checked':''}><span>${esc(l)}</span></label>`).join('')+`</div>`+(f.hint?`<div class="sh" data-for="${f.k}">${esc(f.hint[f.value]||'')}</div>`:'')
+      :f.type==='radio'
       ?Object.entries(f.opts).map(([v,l])=>`<label class="ck"><input type="radio" name="${f.k}" value="${v}"${v===f.value?' checked':''}>${esc(l)}</label>`).join('')
-      :f.type==='area'?`<label for="f_${f.k}">${esc(f.label)}</label><input type="text" id="f_${f.k}" name="${f.k}" value="${esc(f.value||'')}" placeholder="${esc(f.ph||'')}" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">`
+      :f.type==='area'?`<label for="f_${f.k}"${f.showIf?' data-si="'+f.showIf.join('=')+'"':''}>${esc(f.label)}</label><input type="text" id="f_${f.k}"${f.showIf?' data-si="'+f.showIf.join('=')+'"':''} name="${f.k}" value="${esc(f.value||'')}" placeholder="${esc(f.ph||'')}" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">`
       :f.type==='check'
       ?`<label class="ck"><input type="checkbox" name="${f.k}"${f.value?' checked':''}>${esc(f.label)}</label>`
       :`<label for="f_${f.k}">${esc(f.label)}</label><input type="text" id="f_${f.k}" name="${f.k}" value="${esc(f.value||'')}" placeholder="${esc(f.ph||'')}" enterkeyhint="done">`).join('')+
@@ -2676,7 +2689,10 @@ function ask({title,text,fields=[],ok='OK',danger=false,extra,extra2}){
     form.onsubmit=e=>{e.preventDefault();done(vals())};
     dlg.onkeydown=e=>{if(e.key==='Escape')done(null)};
     dlg.onclickx=b=>{const d=b.dataset.d;if(d==='no')done(null);else if(d==='ok')done(vals());else if(d==='extra')done({extra:true});else if(d==='extra2')done({extra2:true})};
-    const first=form.querySelector('input[type=text]');if(first)setTimeout(()=>{first.focus();first.select()},50);
+    const upd=()=>{for(const el of form.querySelectorAll('[data-si]')){const [k,v]=el.dataset.si.split('=');const on=form.elements[k].value===v;el.hidden=!on;if(on&&el.tagName==='INPUT'&&!el.dataset.was){el.dataset.was=1;setTimeout(()=>el.focus(),30)}if(!on)el.dataset.was=''}
+      for(const f of fields)if(f.hint){const h=form.querySelector(`.sh[data-for="${f.k}"]`);if(h)h.textContent=f.hint[form.elements[f.k].value]||''}};
+    form.onchange=upd;for(const el of form.querySelectorAll('[data-si]'))el.hidden=true;upd();
+    const first=form.querySelector('input[type=text]:not([data-si])');if(first)setTimeout(()=>{first.focus();first.select()},50);
   });
 }
 onTap($('dlg'),b=>{const d=$('dlg');if(d.onclickx)d.onclickx(b)},'button');
@@ -2696,7 +2712,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v29';
+const APP_V='v30';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
