@@ -91,6 +91,7 @@ body.empty #bar>*{visibility:hidden}
     <button data-act="pdfout" aria-label="Als PDF exportieren" title="Stunde als PDF exportieren"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 17v-7M9 13l3-3 3 3"/></svg></button>
   </div>
   <div class="grp end">
+    <button data-act="prev" aria-label="Letztes Jahr" title="Letztes Jahr: Stunden der zugeordneten Vorjahresklasse öffnen, nochmal tippen springt zurück. Lange drücken: andere Klasse zuordnen"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
     <button data-act="fit" aria-label="Volle Heftbreite" title="Volle Heftbreite"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/></svg></button>
     <button data-act="page" aria-label="Neue Seite dahinter" title="Neue Seite hinter der aktuellen"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7"/><path d="M8.5 13.5h7"/></svg></button>
     
@@ -129,6 +130,8 @@ body.empty #bar>*{visibility:hidden}
 #selmenu .txt{height:40px}
 #selmenu .sw{width:36px;height:40px}#selmenu .sw i{width:20px;height:20px}
 #selmenu .del{color:var(--red)}
+#selmenu .take{display:none;background:var(--accent,#1a4fd6);color:#fff;border-radius:9px;padding:0 12px}#selmenu.pv .take{display:inline-flex;align-items:center}
+#pastemenu{position:absolute;display:none;padding:4px;border-radius:12px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.22);z-index:5}#pastemenu.on{display:flex}#pastemenu .txt{height:40px}
 .timer{position:absolute;left:0;top:0;z-index:4;background:var(--card);border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.25);padding:0 6px 6px;touch-action:none;min-width:236px}
 .timer .th{display:flex;align-items:center;justify-content:space-between;height:34px;padding-left:8px;color:var(--mut);font-size:13px;cursor:grab}
 .timer .th button{width:34px;height:34px;font-size:15px;color:var(--mut)}
@@ -152,6 +155,9 @@ body.empty #bar>*{visibility:hidden}
 <main id="stage" aria-label="Heftseite">
   <canvas></canvas><canvas></canvas><canvas></canvas>
   <div id="selmenu" role="toolbar" aria-label="Auswahl">
+    <button class="txt take" data-sel="take">In aktuelle Stunde</button>
+    <button class="txt" data-sel="copy">Kopieren</button>
+    <button class="txt" data-sel="cut">Ausschneiden</button>
     <button class="txt" data-sel="dup">Duplizieren</button>
     <button class="sw" data-sel="col" data-c="#141414" aria-label="Schwarz färben" style="--c:#141414"><i></i></button>
     <button class="sw" data-sel="col" data-c="#1a4fd6" aria-label="Blau färben" style="--c:#1a4fd6"><i></i></button>
@@ -161,6 +167,7 @@ body.empty #bar>*{visibility:hidden}
     <button class="txt" data-sel="rot">Drehen 90°</button>
     <button class="txt del" data-sel="del">Löschen</button>
   </div>
+  <div id="pastemenu" role="toolbar" aria-label="Einfügen"><button class="txt" data-pm="paste">Einfügen</button></div>
   <aside id="pages" aria-label="Seitenübersicht"></aside>
 </main>
 <div id="hint" role="status" class="off"></div>
@@ -705,6 +712,9 @@ function moved(it,dx,dy){
   return{pi:j,s:bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),...(cs?{cs}:{}),...(sh?{sh}:{}),...(gr?{gr}:{}),p:s.p.map((v,i)=>i%3===0?v+dx:i%3===1?v+dy+off:v)})};
 }
 const selActs={
+  copy(){copySel();toast('Kopiert. Einfügen: mit dem Finger lange auf die Seite drücken, auch in einer anderen Stunde.',4500)},
+  cut(){if(!copySel())return;if(sel.img){replaceImg(sel.img.pi,sel.img.im,null)}else editSel(()=>[]);toast('Ausgeschnitten. Einfügen: mit dem Finger lange auf die Seite drücken.',4500)},
+  async take(){if(!copySel()||!lib.pb)return;sel=null;await prevYear();if(!B)return;const c=toC(W/2,H/2);pasteAt(c.x,c.y);toast('In die aktuelle Stunde übernommen – zum Verschieben ziehen',3500)},
   xf(b){openPop('xf',b)},
   rot(){const {pi,im}=sel.img;replaceImg(pi,im,{...im,r:(((im.r||0)+Math.PI/2)%(2*Math.PI))})},
   del(){if(sel.img){replaceImg(sel.img.pi,sel.img.im,null);toast('Bild gelöscht');return}const n=sel.items.length;editSel(()=>[]);toast(n+(n===1?' Strich':' Striche')+' gelöscht')},
@@ -713,9 +723,43 @@ const selActs={
     setSel(copies);changed()},
   col(b){const c=b.dataset.c;editSel(it=>[{pi:it.pi,s:it.s.t==='m'?it.s:bbox({t:it.s.t,c,w:it.s.w,...extra(it.s),p:it.s.p})}])}
 };
+// ===== Zwischenablage: Kopieren, Ausschneiden, Einfügen – auch in eine andere Stunde =====
+let clip=null;try{clip=JSON.parse(localStorage.getItem('hn-clip')||'null')}catch(_){}
+function shiftS(s,dx,dy){
+  const cs=s.cs&&{...s.cs,ox:s.cs.ox+dx,oy:s.cs.oy+dy};
+  const sh=s.sh&&(s.sh.k==='ell'?{...s.sh,cx:s.sh.cx+dx,cy:s.sh.cy+dy}:{k:s.sh.k,v:s.sh.v.map((v,i)=>i%2?v+dy:v+dx)});
+  const gr=s.gr&&{...s.gr,cs:{...s.gr.cs,ox:s.gr.cs.ox+dx,oy:s.gr.cs.oy+dy}};
+  return bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),...(cs?{cs}:{}),...(sh?{sh}:{}),...(gr?{gr}:{}),p:s.p.map((v,i)=>i%3===0?v+dx:i%3===1?v+dy:v)});
+}
+function copySel(){
+  if(!sel)return false;const b=sel.box;
+  if(sel.img){const {pi,im}=sel.img;clip={w:b[2]-b[0],h:b[3]-b[1],s:[],img:[{...im,x:im.x-b[0],y:im.y+pageTop(pi)-b[1]}]}}
+  else{if(!sel.items.length)return false;clip={w:b[2]-b[0],h:b[3]-b[1],s:sel.items.map(it=>shiftS(it.s,-b[0],pageTop(it.pi)-b[1])),img:[]}}
+  try{localStorage.setItem('hn-clip',JSON.stringify(clip))}catch(_){try{localStorage.removeItem('hn-clip')}catch(_){}}
+  return true;
+}
+function pasteAt(cx,cy){
+  if(!clip||!B)return;
+  const ox=Math.max(0,Math.min(PW-clip.w,cx-clip.w/2)),oy=Math.max(0,cy-clip.h/2),items=[];let img=null;
+  pushUndo();
+  for(const s0 of clip.s){const j=pageAt((s0.b[1]+s0.b[3])/2+oy),s=shiftS(s0,ox,oy-pageTop(j));B.pages[j].s=B.pages[j].s.concat([s]);items.push({pi:j,s})}
+  for(const m of clip.img){const j=pageAt(m.y+m.h/2+oy),im={...m,id:uid(),x:m.x+ox,y:m.y+oy-pageTop(j)};const pg=B.pages[j];pg.img=(pg.img||[]).concat([im]);img={pi:j,im}}
+  changed();tool='lasso';
+  if(img&&!items.length)selImg(img.pi,img.im);else setSel(items);
+  buttons();draw(7);
+}
+const pasteEl=$('pastemenu');let pasteC=null;
+function showPaste(sx,sy){
+  if(!clip||!B)return;pasteC=toC(sx,sy);pasteEl.classList.add('on');
+  const w=pasteEl.offsetWidth,h=pasteEl.offsetHeight;
+  pasteEl.style.left=Math.max(8,Math.min(W-w-8,sx-w/2))+'px';pasteEl.style.top=Math.max(8,sy-h-28)+'px';
+}
+function hidePaste(){pasteEl.classList.remove('on')}
+onTap(pasteEl,()=>{hidePaste();if(pasteC)pasteAt(pasteC.x,pasteC.y)});
+document.addEventListener('pointerdown',e=>{if(pasteEl.classList.contains('on')&&!pasteEl.contains(e.target))hidePaste()},true);
 function placeMenu(){
   if(!sel||(act&&(act.k==='move'||act.k==='resize'||act.k==='rotate'))){selmenu.classList.remove('on');return}
-  selmenu.classList.toggle('img',!!sel.img);
+  selmenu.classList.toggle('img',!!sel.img);selmenu.classList.toggle('pv',!!(lib.pb&&B&&B.id===lib.pb.to));
   const b=sel.box,X=(b[0]+b[2])/2,sx=(X-view.x)*view.z,top=(b[1]-view.y)*view.z,bot=(b[3]-view.y)*view.z;
   selmenu.classList.add('on');
   const w=selmenu.offsetWidth,h=selmenu.offsetHeight;
@@ -1505,7 +1549,7 @@ const toC=(sx,sy)=>({x:view.x+sx/view.z,y:view.y+sy/view.z});
 const prOf=e=>e.pointerType==='pen'&&e.pressure>0?e.pressure:.5;
 const cen=P=>({sx:P.reduce((a,p)=>a+p.sx,0)/P.length,sy:P.reduce((a,p)=>a+p.sy,0)/P.length});
 const dist=(a,b)=>Math.hypot(a.sx-b.sx,a.sy-b.sy);
-const onUI=e=>e.target.closest&&e.target.closest('#selmenu,#pages,.timer,.app');
+const onUI=e=>e.target.closest&&e.target.closest('#selmenu,#pastemenu,#pages,.timer,.app');
 
 stage.addEventListener('pointerdown',e=>{
   if(!B||onUI(e)||e.target.closest('.timer'))return;
@@ -1657,9 +1701,11 @@ function drawOver(x){if(!gest||!gest.over)return;const p=Math.min(1,gest.over/OV
   x.setTransform(DPR,0,0,DPR,0,0);x.font='600 14px system-ui,sans-serif';const w=x.measureText(t).width+44,cx=W/2,cy=H-96-Math.min(gest.over,OVER)*.25;
   x.globalAlpha=.4+.6*p;x.fillStyle=p>=1?'#1f5fe0':'rgba(22,24,28,.85)';x.beginPath();x.roundRect?x.roundRect(cx-w/2,cy-18,w,36,18):x.rect(cx-w/2,cy-18,w,36);x.fill();
   x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText('＋ '+t,cx,cy);x.globalAlpha=1}
+let pasteT=0;
 function gStart(){
   const P=[...touches.values()],c=cen(P);
-  if(!tap)tap={t:performance.now(),n:0,mv:false,p:c};
+  if(!tap){tap={t:performance.now(),n:0,mv:false,p:c};const tp=tap;clearTimeout(pasteT);
+    if(clip&&!sel)pasteT=setTimeout(()=>{if(tap===tp&&tp.n===1&&!tp.mv&&touches.size===1){tp.lp=1;showPaste(tp.p.sx,tp.p.sy)}},550)}
   tap.n=Math.max(tap.n,P.length);
   gest={v:{x:view.x,y:view.y,z:view.z},c,d:P.length>1?dist(P[0],P[1]):0};
   lastC={sx:c.sx,sy:c.sy,t:performance.now()};vel={x:0,y:0};
@@ -1749,9 +1795,37 @@ const acts={
     const D=document,el=D.documentElement;
     if(D.fullscreenElement||D.webkitFullscreenElement){(D.exitFullscreen||D.webkitExitFullscreen).call(D)}
     else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500));else toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500)}},
-  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),cmp:()=>toggleCmp(),coord:()=>insertCoord(),
-  panel(){pagesEl.classList.toggle('on');refreshPanel(true);buttons()}
+  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
+  panel(){pagesEl.classList.toggle('on');refreshPanel(true);buttons()},
+  prev:f=>prevYear(f===true)
 };
+// ---- „Letztes Jahr“: Stunden der zugeordneten Vorjahresklasse als ein Dokument, gleicher Knopf springt zurück ----
+function curCls(){if(!B)return null;const m=metaOf(B.id);return m?m.cls:isClassDoc(B.id)?B.id.slice(6):null}
+async function pickPrev(cid){
+  const Y=yearOf(cid),C=classOf(cid),yi=lib.years.indexOf(Y),opts={};
+  const ys=lib.years.filter(y=>y!==Y).sort((a,b)=>{const da=yi-lib.years.indexOf(a),db=yi-lib.years.indexOf(b);return(da>0?da:99-da)-(db>0?db:99-db)});
+  for(const y of ys)for(const c of y.classes)if(lib.books.some(b=>b.cls===c.id))opts[c.id]=y.name+' · '+c.name;
+  const ks=Object.keys(opts);
+  if(!ks.length){toast('Es gibt noch keine Klasse mit Stunden in einem anderen Schuljahr.',4000);return null}
+  const r=await ask({title:'Letztes Jahr für '+C.name,text:'Welche Klasse gehört dazu? Der Knopf öffnet dann alle ihre Stunden als ein Dokument an der zuletzt angesehenen Stelle. Nochmal tippen springt zurück.',fields:[{k:'c',type:'radio',opts,value:C.prev&&opts[C.prev]?C.prev:ks[0]}],ok:'Zuordnen'});
+  if(!r||!r.c)return null;C.prev=r.c;saveLib();cloudSoon();return r.c;
+}
+async function prevYear(force){
+  const pb=lib.pb;
+  if(!force&&pb&&B&&B.id===pb.to&&(metaOf(pb.from)||isClassDoc(pb.from)&&classOf(pb.from.slice(6)))){
+    lib.pb=null;flushAll();
+    if(lib.tabs.includes(pb.from))await activate(pb.from);else await openBook(pb.from);
+    if(lib.tabs.includes(pb.to))closeTab(pb.to,true);
+    saveLib();buttons();return;
+  }
+  const cid=curCls();if(!cid)return;const C=classOf(cid);if(!C)return;
+  let p=C.prev&&classOf(C.prev)?C.prev:null;
+  if(!p||force){p=await pickPrev(cid);if(!p)return;if(force&&pb&&B&&B.id===pb.to)return}
+  const to='class:'+p;if(B.id===to)return;
+  flushAll();lib.pb={from:B.id,to};
+  if(lib.tabs.includes(to))await activate(to);else await openBook(to);
+  saveLib();buttons();
+}
 // ---- Aufklapp-Fenster (Farbe, Stärke, Radierer, Mathe-Werkzeuge) ----
 const pop=$('pop');let popKind=null;
 const PALETTE=['#141414','#5b6573','#9aa6b5','#ffffff','#1a4fd6','#3d8bfd','#0aa2c0','#0b8a44','#5cb85c','#a3c614','#ffcf1a','#ff9f1a','#e8590c','#d42020','#e64980','#b3249b','#7048e8','#6b3e26','#8c6d1f','#2b8a3e','#1c7ed6','#c92a2a','#f783ac','#495057'];
@@ -1769,8 +1843,8 @@ function openPop(kind,anchor,slot){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
     const ic={geo:'<path d="M2 18h20L12 7z"/><path d="M8.2 18a3.8 3.8 0 017.6 0"/><path d="M5 18v-1.5M8 18v-1M16 18v-1M19 18v-1.5"/>',cmp:'<circle cx="12" cy="4.5" r="1.6"/><path d="M11.2 6L6 20.5M12.8 6L18 20.5M8.6 13.5h6.8"/>',
-      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>'};
-    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false]];
+      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
+    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false]];if(clip)it.push(['paste','Einfügen',false]);
     pop.innerHTML='<div class="mi">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24">${ic[a]}</svg></button>`).join('')+'</div>';}
   pop.classList.add('on');
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth;
@@ -1801,8 +1875,9 @@ document.addEventListener('pointerdown',e=>{if(pop.classList.contains('on')&&!po
 // Langes Drücken auf Farbe, Stärke oder Radierer
 let lpT=0,lpFired=false,lpPos=null;
 bar.addEventListener('pointerdown',e=>{
-  const b=e.target.closest('[data-col],[data-wid],[data-tool=eraser]');clearTimeout(lpT);lpFired=false;if(!b)return;lpPos={x:e.clientX,y:e.clientY};
+  const b=e.target.closest('[data-col],[data-wid],[data-tool=eraser],[data-act=prev]');clearTimeout(lpT);lpFired=false;if(!b)return;lpPos={x:e.clientX,y:e.clientY};
   lpT=setTimeout(()=>{lpFired=true;const d=b.dataset;
+    if(d.act==='prev'){if(B)prevYear(true);return}
     if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}openPop('color',b,d.col)}else if(d.wid){if(isM())mwid=+d.wid;else if(isE())esize=+d.wid;else{wid=+d.wid;tool='pen'}openPop('width',b,d.wid)}else{tool='eraser';openPop('eraser',b)}
     buttons()},450);
 });
@@ -1837,6 +1912,8 @@ function buttons(){
   on('[data-wid]',d=>tool==='pen'&&+d.wid===wid||tool==='marker'&&+d.wid===mwid||tool==='eraser'&&+d.wid===esize);
   {const k=isM()?'m':isE()?'e':'p';if(bar.dataset.pm!==k){bar.dataset.pm=k;styleSlots()}}
   on('[data-act=panel]',()=>pagesEl.classList.contains('on'));
+  on('[data-act=prev]',()=>!!(lib.pb&&B&&B.id===lib.pb.to));
+  bar.querySelector('[data-act=prev]').disabled=!B;
   on('[data-act=math]',()=>!!(T&&(T.geo||T.cmp)));
   bar.querySelector('[data-act=undo]').disabled=!T||!T.undo.length;
   bar.querySelector('[data-act=redo]').disabled=!T||!T.redo.length;
@@ -2238,7 +2315,7 @@ function mergeTree(L,R,Bs){   // Schuljahre/Klassen: 3-Wege-Abgleich nach id
   const out=[],bm=new Map((Bs||[]).map(x=>[x.id,x])),rm=new Map(R.map(x=>[x.id,x])),seen=new Set();
   for(const l of L){seen.add(l.id);const r=rm.get(l.id),b=bm.get(l.id);
     if(!r){if(!b)out.push(l);continue}              // neu hier: behalten · dort gelöscht: weg
-    const n={...l,name:b&&l.name===b.name?r.name:l.name};if(l.classes||r.classes)n.classes=mergeTree(l.classes||[],r.classes||[],b&&b.classes);out.push(n)}
+    const n={...l,name:b&&l.name===b.name?r.name:l.name};if(l.prev!==r.prev){const v=b&&l.prev===b.prev?r.prev:l.prev;if(v)n.prev=v;else delete n.prev}if(l.classes||r.classes)n.classes=mergeTree(l.classes||[],r.classes||[],b&&b.classes);out.push(n)}
   for(const r of R)if(!seen.has(r.id)&&!bm.has(r.id))out.push(r);   // neu dort · hier gelöscht: weg
   return out;
 }
@@ -2407,7 +2484,7 @@ window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>change
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v17';
+const APP_V='v18';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
