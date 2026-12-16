@@ -1039,12 +1039,13 @@ function drawShSel(x){
 // ===== Laserpointer: Strich verblasst nach kurzer Zeit =====
 const lasers=[];const LZ_HOLD=900,LZ_FADE=700;
 function drawLasers(x){
-  const now=performance.now();
-  for(let i=lasers.length-1;i>=0;i--)if(lasers[i].t&&now-lasers[i].t>LZ_HOLD+LZ_FADE)lasers.splice(i,1);
+  // Alle Laserstriche bleiben sichtbar, solange gezeichnet wird; erst nach dem letzten verblassen sie gemeinsam
+  const now=performance.now(),busy=lasers.some(L=>!L.t),end=lasers.reduce((m,L)=>Math.max(m,L.t||0),0);
+  if(!busy&&end&&now-end>LZ_HOLD+LZ_FADE)lasers.length=0;
   if(!lasers.length)return;
   setT(x);x.lineCap=x.lineJoin='round';
   for(const L of lasers){
-    const al=L.t?Math.max(0,1-Math.max(0,now-L.t-LZ_HOLD)/LZ_FADE):1;if(!al||L.p.length<2)continue;
+    const al=busy?1:Math.max(0,1-Math.max(0,now-end-LZ_HOLD)/LZ_FADE);if(!al||L.p.length<2)continue;
     const P=new Path2D();P.moveTo(L.p[0],L.p[1]);for(let i=2;i<L.p.length;i+=2)P.lineTo(L.p[i],L.p[i+1]);
     x.globalAlpha=al*.35;x.strokeStyle='#ff3b30';x.lineWidth=12/view.z;x.stroke(P);
     x.globalAlpha=al;x.strokeStyle='#ff2a1f';x.lineWidth=4/view.z;x.stroke(P);
