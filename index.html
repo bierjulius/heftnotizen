@@ -127,7 +127,7 @@ body.empty #bar>*{visibility:hidden}
 #txed{position:absolute;display:none;z-index:6}#txed.on{display:block}#txed textarea{display:block;margin:0;padding:0 .4em 0 0;border:0;outline:1.5px dashed #1f5fe0;outline-offset:3px;background:rgba(255,255,255,.55);resize:none;overflow:hidden;white-space:pre;font-family:system-ui,-apple-system,sans-serif}#txed .tbar{position:absolute;bottom:100%;left:-6px;margin-bottom:10px;display:flex;gap:2px;align-items:center;padding:4px;border-radius:12px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.22);white-space:nowrap}#txed .tcs{display:flex}#txed .ok{background:#1f5fe0;color:#fff}#txed [data-tc][aria-pressed=true]{box-shadow:inset 0 0 0 2px #1f5fe0}
 #selmenu{position:absolute;display:none;gap:2px;align-items:center;padding:4px;border-radius:12px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.22);z-index:5}
 #selmenu.on{display:flex}
-#selmenu.img [data-sel=dup],#selmenu.img [data-sel=col],#selmenu:not(.img) [data-sel=rot],#selmenu.img [data-sel=keep]{display:none}#selmenu:not(.img) [data-sel=crop],#selmenu:not(.img) [data-sel=ul],#selmenu [data-sel=ul][aria-pressed=true]{background:#dbe6ff;color:#1f5fe0}#selmenu:not(.img) [data-sel=ul],#selmenu.lk [data-sel=crop],#selmenu.crop>:not([data-sel=crop]){display:none}#selmenu.crop [data-sel=crop]{background:#1f5fe0;color:#fff}#selmenu:not(.img) [data-sel=lock],#selmenu.lk [data-sel=rot],#selmenu.lk [data-sel=cut],#selmenu.lk [data-sel=del]{display:none}#selmenu [data-sel=keep][aria-pressed=true]{background:#dbe6ff;color:#1f5fe0}
+#selmenu.img [data-sel=dup],#selmenu.img [data-sel=col],#selmenu:not(.img) [data-sel=rot],#selmenu.img [data-sel=keep]{display:none}#selmenu [data-sel=ul][aria-pressed=true]{background:#dbe6ff;color:#1f5fe0}#selmenu:not(.tx) [data-sel=edit],#selmenu:not(.img) [data-sel=crop],#selmenu:not(.img) [data-sel=ul],#selmenu.lk [data-sel=crop],#selmenu.crop>:not([data-sel=crop]){display:none}#selmenu.crop [data-sel=crop]{background:#1f5fe0;color:#fff}#selmenu:not(.img) [data-sel=lock],#selmenu.lk [data-sel=rot],#selmenu.lk [data-sel=cut],#selmenu.lk [data-sel=del]{display:none}#selmenu [data-sel=keep][aria-pressed=true]{background:#dbe6ff;color:#1f5fe0}
 #selmenu .txt{height:40px}
 #selmenu .sw{width:36px;height:40px}#selmenu .sw i{width:20px;height:20px}
 #selmenu .del{color:var(--red)}
@@ -158,6 +158,7 @@ body.empty #bar>*{visibility:hidden}
   <canvas></canvas><canvas></canvas><canvas></canvas>
   <div id="selmenu" role="toolbar" aria-label="Auswahl">
     <button class="txt take" data-sel="take">In aktuelle Stunde</button>
+    <button class="txt" data-sel="edit">Bearbeiten</button>
     <button class="txt" data-sel="copy">Kopieren</button>
     <button class="txt" data-sel="cut">Ausschneiden</button>
     <button class="txt" data-sel="dup">Duplizieren</button>
@@ -760,6 +761,7 @@ const selActs={
   xf(b){openPop('xf',b)},
   keep(b){tfKeep=!tfKeep;b.setAttribute('aria-pressed',tfKeep);toast(tfKeep?'Original bleibt beim Strecken, Spiegeln und Drehen stehen':'Original wird beim Transformieren verändert',2500)},
   lock(){const {pi,im}=sel.img;replaceImg(pi,im,{...im,lk:!im.lk});toast(im.lk?'Bild entsperrt':'Bild gesperrt – lässt sich nicht mehr verschieben oder löschen',2200)},
+  edit(){const it=sel.items[0];sel=null;txOpen(it.pi,it.s)},
   ul(){const {pi,im}=sel.img;replaceImg(pi,im,{...im,ul:!im.ul});draw(7)},
   crop(){cropOn=!cropOn;if(cropOn)toast('Ränder oder Ecken ziehen – das Abgeschnittene bleibt erhalten und lässt sich wieder aufziehen',4000);draw(4)},
   rot(){const {pi,im}=sel.img;replaceImg(pi,im,{...im,r:(((im.r||0)+Math.PI/2)%(2*Math.PI))})},
@@ -773,9 +775,9 @@ const selActs={
 let tfKeep=false;
 function tfPts(){const b=sel.box,z=view.z,mx=(b[0]+b[2])/2,my=(b[1]+b[3])/2,L=[];
   for(const hx of[-1,0,1])for(const hy of[-1,0,1])if(hx||hy)L.push({k:'s',hx,hy,x:hx<0?b[0]:hx>0?b[2]:mx,y:hy<0?b[1]:hy>0?b[3]:my});
-  L.push({k:'r',x:mx,y:b[1]-34/z});const pv=sel.pv||{x:mx,y:my};L.push({k:'p',x:pv.x,y:pv.y});return L}
+  L.push({k:'r',x:mx,y:b[1]-34/z});if(sel.items.length===1&&sel.items[0].s.x)return L;const pv=sel.pv||{x:mx,y:my};L.push({k:'p',x:pv.x,y:pv.y});return L}
 function tfHit(c){if(!sel||sel.img||!sel.items.length)return null;const R=16/view.z,L=tfPts();
-  for(const k of['p','r','s'])for(const h of L)if(h.k===k&&Math.hypot(c.x-h.x,c.y-h.y)<R)return h;return null}
+  for(const k of['p','r','s']){let best=null,bd=R;for(const h of L)if(h.k===k){const d=Math.hypot(c.x-h.x,c.y-h.y);if(d<bd){bd=d;best=h}}if(best)return best}return null}
 function tfStep(A,c){const b=sel.box,h=A.h;
   if(h.k==='p'){const q=snapAbs(c),mx=(b[0]+b[2])/2,my=(b[1]+b[3])/2;sel.pv=Math.hypot(q.x-mx,q.y-my)<10/view.z?null:q;A.F=null;return}
   if(h.k==='r'){const P=sel.pv||{x:(b[0]+b[2])/2,y:(b[1]+b[3])/2};let al=Math.atan2(c.y-P.y,c.x-P.x)-Math.atan2(A.c0.y-P.y,A.c0.x-P.x);
@@ -784,7 +786,8 @@ function tfStep(A,c){const b=sel.box,h=A.h;
     A.F=(x,y)=>{const px=x-P.x,py=y-P.y;return[P.x+px*co-py*si,P.y+px*si+py*co]};A.P2=P;return}
   const ax=h.hx>0?b[0]:b[2],ay=h.hy>0?b[1]:b[3],w=b[2]-b[0],hh=b[3]-b[1];
   const fs=(v,on,d0)=>{if(!on||d0<1)return 1;let f=v/d0;if(Math.abs(Math.abs(f)-1)<.05)f=Math.sign(f);if(Math.abs(f)<.03)f=.03*(Math.sign(f)||1);return f};
-  const sx=fs(h.hx>0?c.x-ax:ax-c.x,h.hx,w),sy=fs(h.hy>0?c.y-ay:ay-c.y,h.hy,hh);A.sx=sx;A.sy=sy;
+  let sx=fs(h.hx>0?c.x-ax:ax-c.x,h.hx,w),sy=fs(h.hy>0?c.y-ay:ay-c.y,h.hy,hh);
+  if(h.hx&&h.hy&&sel.items.every(i=>i.s.x)){const dx=(h.hx>0?1:-1)*w,dy=(h.hy>0?1:-1)*hh,k=((c.x-ax)*dx+(c.y-ay)*dy)/(dx*dx+dy*dy||1);sx=sy=Math.abs(k)<.05?.05:k}A.sx=sx;A.sy=sy;
   if(sx===1&&sy===1){A.F=null;return}
   A.F=(x,y)=>[ax+(x-ax)*sx,ay+(y-ay)*sy];A.F.sc=[sx,sy];
 }
@@ -848,7 +851,7 @@ onTap(pasteEl,()=>{hidePaste();if(pasteC)pasteAt(pasteC.x,pasteC.y)});
 document.addEventListener('pointerdown',e=>{if(pasteEl.classList.contains('on')&&!pasteEl.contains(e.target))hidePaste()},true);
 function placeMenu(){
   if(!sel||(act&&(act.k==='move'||act.k==='resize'||act.k==='rotate'||act.k==='tf'||act.k==='crop'))){if(!sel)cropOn=false;selmenu.classList.remove('on');return}
-  selmenu.classList.toggle('img',!!sel.img);selmenu.classList.toggle('lk',!!(sel.img&&sel.img.im.lk));if(!sel.img||sel.img.im.lk)cropOn=false;selmenu.classList.toggle('crop',cropOn);if(sel.img)selmenu.querySelector('[data-sel=ul]').setAttribute('aria-pressed',!!sel.img.im.ul);{const cb=selmenu.querySelector('[data-sel=crop]'),t=cropOn?'Fertig':'Beschneiden';if(cb.textContent!==t)cb.textContent=t}selmenu.classList.toggle('pv',!!(lib.pb&&B&&B.id===lib.pb.to));
+  selmenu.classList.toggle('img',!!sel.img);selmenu.classList.toggle('tx',!sel.img&&sel.items.length===1&&!!sel.items[0].s.x);selmenu.classList.toggle('lk',!!(sel.img&&sel.img.im.lk));if(!sel.img||sel.img.im.lk)cropOn=false;selmenu.classList.toggle('crop',cropOn);if(sel.img)selmenu.querySelector('[data-sel=ul]').setAttribute('aria-pressed',!!sel.img.im.ul);{const cb=selmenu.querySelector('[data-sel=crop]'),t=cropOn?'Fertig':'Beschneiden';if(cb.textContent!==t)cb.textContent=t}selmenu.classList.toggle('pv',!!(lib.pb&&B&&B.id===lib.pb.to));
   const b=sel.box,X=(b[0]+b[2])/2,sx=(X-view.x)*view.z,top=(b[1]-view.y)*view.z,bot=(b[3]-view.y)*view.z;
   selmenu.classList.add('on');
   const w=selmenu.offsetWidth,h=selmenu.offsetHeight;
@@ -1169,7 +1172,7 @@ function shHit(s,x,y){const R=16/view.z,p=s.p;
   for(let i=3;i<p.length;i+=3)if(segD(x,y,{x:p[i-3],y:p[i-2]},{x:p[i],y:p[i+1]})<R+s.w/2)return true;
   const h=s.sh;if(h.k==='ell')return h.rx>0&&h.ry>0&&((x-h.cx)/h.rx)**2+((y-h.cy)/h.ry)**2<1;
   return h.k==='poly'&&inPoly(x,y,h.v)}
-function shapeTap(c){if(txEd){txCommit();return}{const h=txFind(c);if(h){txOpen(h.pi,h.s);return}if(tool==='text'){txOpen(0,null,c);return}}const pi=pageAt(c.y),pg=B&&B.pages[pi];shSel=null;
+function shapeTap(c){if(txEd){txCommit();return}{const h=txFind(c);if(h){setSel([{pi:h.pi,s:h.s}]);return}if(tool==='text'&&!sel){txOpen(0,null,c);return}}const pi=pageAt(c.y),pg=B&&B.pages[pi];shSel=null;
   if(pg){const y=c.y-pageTop(pi);for(let i=pg.s.length-1;i>=0;i--){const s=pg.s[i];
     if(s.gr&&lineHit(s,c.x,y)){openGraphPanel(pi,s.gr,s.c,s.w);break}
     if(s.sh&&shHit(s,c.x,y)){shSel={pi,s,grp:shGroup(pi,s)};break}}}
@@ -1289,7 +1292,7 @@ function closedShapes(pg){const r=[];for(const s of pg.s){const h=s.sh;
     if(gap>Math.max(2*MM,.08*L))continue;const V=[];for(let i=0;i<n;i+=Math.max(1,n>>7))V.push([p[i*3],p[i*3+1]]);const A=polyArea(V);if(A>25*MM*MM)r.push({V,A})}
   return r}
 function hatchRev(p){const q=uniform(p,MM),n=q.length/3,W=3;if(n<2*W+2)return 0;const dir=i=>{const x=q[(i+W)*3]-q[i*3],y=q[(i+W)*3+1]-q[i*3+1],l=Math.hypot(x,y)||1;return[x/l,y/l]};
-  let rev=0,last=-9;for(let i=W;i+W<n;i++){const u=dir(i-W),v=dir(i);if(u[0]*v[0]+u[1]*v[1]<-.3&&i-last>3){rev++;last=i}}return rev}
+  let rev=0,last=-9;for(let i=W;i+W<n;i++){const u=dir(i-W),v=dir(i);if(u[0]*v[0]+u[1]*v[1]<-.8&&i-last>3){rev++;last=i}}return rev}
 function dimFinish(a){
   const pi=pageAt(a.p[1]),top=pageTop(pi),pg=B.pages[pi],P=[];for(let i=0;i<a.p.length;i+=2)P.push([a.p[i],a.p[i+1]-top]);
   const flat=P.flatMap(([x,y])=>[x,y,.5]),L=plen(flat);if(P.length<3||L<4*MM){draw(4);return}
@@ -1297,8 +1300,8 @@ function dimFinish(a){
   let a0=1e9,b0=1e9,c0=-1e9,d0=-1e9;for(const [x,y] of P){a0=Math.min(a0,x);c0=Math.max(c0,x);b0=Math.min(b0,y);d0=Math.max(d0,y)}
   const diag=Math.hypot(c0-a0,d0-b0),SP=snapPts(pi,null),sn=q=>snapTo(q[0],q[1],SP);
   let msg='';
-  const rv=hatchRev(flat);
-  if(rv>=3&&L>2.5*diag){   // Schraffur: Fläche, in der die Schraffur liegt
+  const rv=hatchRev(flat),gap=Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1]),closed=gap<Math.max(4*MM,.12*L)&&!!recognize(flat);
+  if(!closed&&rv>=3&&L>3*diag){   // Schraffur: Fläche, in der die Schraffur liegt
     let cx=0,cy=0;for(const [x,y] of P){cx+=x;cy+=y}cx/=P.length;cy/=P.length;
     const C=closedShapes(pg).filter(f=>{let n=0;for(const [x,y] of P)if(inPolyV(x,y,f.V))n++;return inPolyV(cx,cy,f.V)&&n>=P.length*.7}).sort((u,v)=>u.A-v.A)[0];
     if(!C){toast('Keine geschlossene Fläche unter der Schraffur gefunden',2500);draw(4);return}
@@ -1967,10 +1970,10 @@ stage.addEventListener('pointerdown',e=>{
   if(tool==='lasso'){
     sel=null;act={k:'lasso',id:e.pointerId,pts:[c.x,c.y]};draw(4);return;
   }
-  if(sel){sel=null;draw(4)}
+  const hadSel=!!sel;if(sel){sel=null;draw(4)}
   if(tool==='laser'){act={k:'laser',id:e.pointerId,L:{p:[c.x,c.y],t:0}};lasers.push(act.L);draw(4);return}
   if(tool==='dim'){act={k:'dim',id:e.pointerId,p:[c.x,c.y]};draw(4);return}
-  if(tool==='text'){const h=txFind(c);act=h?{k:'txmove',id:e.pointerId,pi:h.pi,s:h.s,c0:c,dx:0,dy:0}:{k:'txnew',id:e.pointerId,c};draw(4);return}
+  if(tool==='text'){const h=txFind(c);if(h){setSel([{pi:h.pi,s:h.s}]);grabSel(c,e.pointerId,false);if(act)act.fresh=true;draw(6);return}if(!hadSel)act={k:'txnew',id:e.pointerId,c};draw(4);return}
   if(tool==='eraser'){act={k:'erase',id:e.pointerId,last:c,cur:c,ch:false};erase(c,c);draw(4);return}
   const pi=pageAt(c.y),top=pageTop(pi),lc={x:c.x,y:c.y-top};
   const m=tool==='marker';
@@ -2066,7 +2069,7 @@ function finish(){
   if(a.k==='crop'){const {pi,im}=sel.img;if(!a.tmp){draw(6);return}replaceImg(pi,im,a.tmp);return}
   if(a.k==='resize'||a.k==='rotate'){const {pi,im}=sel.img;if(!a.tmp){draw(6);return}replaceImg(pi,im,a.tmp);return}
   if(a.k==='move'){
-    if(Math.hypot(a.dx,a.dy)*view.z<2){draw(6);return}
+    if(Math.hypot(a.dx,a.dy)*view.z<2){if(!a.fresh&&sel&&!sel.img&&sel.items.length===1&&sel.items[0].s.x){const it=sel.items[0];sel=null;txOpen(it.pi,it.s);return}draw(6);return}
     if(sel.img){const {pi,im}=sel.img;replaceImg(pi,im,{...im,x:im.x+a.dx,y:im.y+a.dy});return}
     let dx=a.dx,dy=a.dy;
     if(sel.items.some(i=>i.s.g)){dx=Math.round(dx/K)*K;dy=Math.round(dy/K)*K;if(!dx&&!dy){draw(6);return}}
@@ -2891,12 +2894,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll()
 document.addEventListener('fullscreenchange',()=>buttons());document.addEventListener('webkitfullscreenchange',()=>buttons());
 window.addEventListener('pagehide',flushAll);
 
-window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.deg},sel:()=>!!sel,sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>changed(),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
+window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.deg},sel:()=>sel,sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>changed(),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v48';
-const APP_VER='1.4.1';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v49';
+const APP_VER='1.4.2';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
