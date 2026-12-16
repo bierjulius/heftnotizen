@@ -788,41 +788,51 @@ function drawTools(x){
 }
 function drawGeo(x,g){
   setT(x);x.translate(g.x,g.y);x.rotate(g.a);
-  const u=MM,ink='rgba(22,26,32,.9)',red='rgba(178,34,34,.9)',rr=3*u;
-  // Körper: durchsichtiges Dreieck mit abgerundeten Ecken und leicht dunklerem Rand
-  const body=(k)=>{const A=[-GH+k*2.414,-k],B=[GH-k*2.414,-k],C=[0,-GH+k*1.414];x.beginPath();x.moveTo(0,-k);x.arcTo(B[0],B[1],C[0],C[1],rr);x.arcTo(C[0],C[1],A[0],A[1],rr);x.arcTo(A[0],A[1],0,-k,rr);x.closePath()};
-  body(0);x.fillStyle='rgba(214,232,244,.40)';x.fill();x.lineWidth=.3*u;x.strokeStyle='rgba(60,90,120,.55)';x.stroke();
-  body(1.6*u);x.lineWidth=.12*u;x.strokeStyle='rgba(60,90,120,.25)';x.stroke();
-  // Parallelen zur Zeichenkante (alle 5 mm), Abstände in cm beschriftet
-  x.font=(2.4*u)+'px system-ui,sans-serif';x.textBaseline='middle';
-  for(let d=5;d<=55;d+=5){const y=-d*u,w=GH-d*u-4*u;if(w<8*u)break;
-    x.beginPath();x.moveTo(-w,y);x.lineTo(w,y);x.lineWidth=(d%10?.08:.13)*u;x.strokeStyle=d%10?'rgba(22,26,32,.22)':'rgba(22,26,32,.4)';
-    if(d%10)x.setLineDash([1.2*u,1.2*u]);x.stroke();x.setLineDash([]);
-    if(d%10===0){x.fillStyle=ink;x.textAlign='right';x.fillText(String(d/10),-w-.8*u,y);x.textAlign='left';x.fillText(String(d/10),w+.8*u,y)}}
-  // Mittelsenkrechte und 45°-Hilfslinien
-  x.beginPath();x.moveTo(0,-8*u);x.lineTo(0,-GH+9*u);x.lineWidth=.13*u;x.strokeStyle='rgba(22,26,32,.45)';x.stroke();
-  // mm/cm-Skala an der Zeichenkante, 0 in der Mitte
+  const u=MM,ink='rgba(28,30,34,.88)',thin='rgba(28,30,34,.55)',rr=2.5*u,D=Math.PI/180;
+  // Körper: klares Kunststoff-Dreieck mit abgerundeten Ecken
+  const body=k=>{const A=[-GH+k*2.414,-k],B=[GH-k*2.414,-k],C=[0,-GH+k*1.414];x.beginPath();x.moveTo(0,-k);x.arcTo(B[0],B[1],C[0],C[1],rr);x.arcTo(C[0],C[1],A[0],A[1],rr);x.arcTo(A[0],A[1],0,-k,rr);x.closePath()};
+  body(0);x.fillStyle='rgba(232,240,246,.46)';x.fill();x.lineWidth=.3*u;x.strokeStyle='rgba(70,95,120,.6)';x.stroke();
+  // Gradskala an den Schenkeln (Strahlen vom Nullpunkt), außen 0–180 und innen gegenläufig
+  const hit=d=>{const c=Math.cos(d*D),s=Math.sin(d*D);return GH/(d<=90?c+s:s-c)};
   x.beginPath();
-  for(let m=-74;m<=74;m++){const l=m%10===0?4.6:m%5===0?3.2:1.9;x.moveTo(m*u,0);x.lineTo(m*u,-l*u)}
-  x.lineWidth=.14*u;x.strokeStyle=ink;x.stroke();
-  x.fillStyle=ink;x.textAlign='center';x.textBaseline='alphabetic';x.font='600 '+(3*u)+'px system-ui,sans-serif';
-  for(let cm=-7;cm<=7;cm++)x.fillText(String(Math.abs(cm)),cm*10*u,-5.6*u);
-  // Winkelskala: Halbkreis um die 0, zwei gegenläufige Zahlenreihen
-  const R=50*u;x.beginPath();
-  for(let d=0;d<=180;d++){const a=-d*Math.PI/180,l=d%10===0?4.4:d%5===0?3:1.7,c=Math.cos(a),s=Math.sin(a);x.moveTo(c*R,s*R);x.lineTo(c*(R-l*u),s*(R-l*u))}
-  x.lineWidth=.13*u;x.strokeStyle=ink;x.stroke();
-  x.beginPath();x.arc(0,0,R,Math.PI,2*Math.PI);x.lineWidth=.12*u;x.stroke();
-  x.beginPath();x.arc(0,0,R-14.5*u,Math.PI*1.06,Math.PI*1.94);x.lineWidth=.08*u;x.strokeStyle='rgba(22,26,32,.35)';x.stroke();
-  x.textBaseline='middle';
-  for(let d=20;d<=160;d+=10){const a=-d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-    x.save();x.translate(c*(R-7.6*u),s*(R-7.6*u));x.rotate(a+Math.PI/2);x.font='600 '+(2.5*u)+'px system-ui,sans-serif';x.fillStyle=ink;x.fillText(String(180-d),0,0);x.restore();
-    x.save();x.translate(c*(R-11.6*u),s*(R-11.6*u));x.rotate(a+Math.PI/2);x.font=(2.2*u)+'px system-ui,sans-serif';x.fillStyle=red;x.fillText(String(d),0,0);x.restore()}
-  // Nullpunkt
-  x.beginPath();x.moveTo(-1.6*u,0);x.lineTo(1.6*u,0);x.moveTo(0,0);x.lineTo(0,-2.4*u);x.lineWidth=.2*u;x.strokeStyle=red;x.stroke();
-  // Drehknopf (zum Drehen mit dem Stift)
-  const ky=-GH*.74;x.beginPath();x.arc(0,ky,5*u,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.35)';x.fill();x.lineWidth=.25*u;x.strokeStyle='rgba(60,90,120,.55)';x.stroke();
-  x.beginPath();x.arc(0,ky,2.6*u,-2.6,1.2);x.lineWidth=.3*u;x.stroke();
-  const ea=1.2,ex=Math.cos(ea)*2.6*u,ey=ky+Math.sin(ea)*2.6*u;x.beginPath();x.moveTo(ex+1*u,ey-.6*u);x.lineTo(ex,ey);x.lineTo(ex-.2*u,ey-1.2*u);x.stroke();
+  for(let d=2;d<=178;d++){const t=hit(d),l=d%10===0?4:d%5===0?2.8:1.6,c=Math.cos(d*D),s=-Math.sin(d*D);x.moveTo(c*t,s*t);x.lineTo(c*(t-l*u),s*(t-l*u))}
+  x.lineWidth=.12*u;x.strokeStyle=ink;x.stroke();
+  x.textAlign='center';x.textBaseline='middle';
+  for(let d=10;d<=170;d+=10){const t=hit(d),c=Math.cos(d*D),s=-Math.sin(d*D),a=Math.atan2(s,c)+Math.PI/2;
+    x.save();x.translate(c*(t-6.6*u),s*(t-6.6*u));x.rotate(a);x.font=(2.3*u)+'px system-ui,sans-serif';x.fillStyle=ink;x.fillText(String(d),0,0);x.restore();
+    x.save();x.translate(c*(t-9.6*u),s*(t-9.6*u));x.rotate(a);x.font=(2*u)+'px system-ui,sans-serif';x.fillStyle=thin;x.fillText(String(180-d),0,0);x.restore()}
+  // Strahlen alle 10° als feine Hilfslinien bis zum Ring
+  const R1=33*u,R2=40*u;x.beginPath();
+  for(let d=10;d<=170;d+=10){const t=hit(d)-11.5*u,c=Math.cos(d*D),s=-Math.sin(d*D);x.moveTo(c*R2,s*R2);x.lineTo(c*t,s*t)}
+  x.lineWidth=.07*u;x.strokeStyle='rgba(28,30,34,.25)';x.stroke();
+  // gelber Winkelring
+  x.beginPath();x.arc(0,0,R2,Math.PI,2*Math.PI);x.arc(0,0,R1,2*Math.PI,Math.PI,true);x.closePath();x.fillStyle='rgba(247,206,52,.78)';x.fill();
+  x.lineWidth=.12*u;x.strokeStyle='rgba(120,90,0,.7)';x.stroke();
+  x.beginPath();for(let d=0;d<=180;d++){const l=d%10===0?2:d%5===0?1.4:.8,c=Math.cos(d*D),s=-Math.sin(d*D);x.moveTo(c*R2,s*R2);x.lineTo(c*(R2-l*u),s*(R2-l*u))}
+  x.lineWidth=.1*u;x.strokeStyle=ink;x.stroke();
+  for(let d=10;d<=170;d+=10){const c=Math.cos(d*D),s=-Math.sin(d*D),r=(R1+R2)/2-.6*u;
+    x.save();x.translate(c*r,s*r);x.rotate(Math.atan2(s,c)+Math.PI/2);x.font='600 '+(2.3*u)+'px system-ui,sans-serif';x.fillStyle=ink;x.fillText(String(d),0,0);x.restore()}
+  // Parallelen in der Mitte (alle 5 mm), Abstände an der Mittellinie in mm
+  for(let d=5;d<=30;d+=5){const y=-d*u,w=Math.sqrt(R1*R1-y*y)-1.5*u;
+    x.beginPath();x.moveTo(-w,y);x.lineTo(-3.5*u,y);x.moveTo(3.5*u,y);x.lineTo(w,y);x.lineWidth=(d%10?.08:.12)*u;x.strokeStyle=d%10?'rgba(28,30,34,.35)':'rgba(28,30,34,.55)';x.stroke();
+    x.font=(2*u)+'px system-ui,sans-serif';x.fillStyle=ink;x.fillText(String(d),0,y)}
+  // senkrechte Hilfslinien alle 5 mm, gestrichelt
+  x.setLineDash([.8*u,.8*u]);x.beginPath();
+  for(let k=-25;k<=25;k+=5){if(!k)continue;const X=k*u,h=Math.sqrt(R1*R1-X*X)-2*u;x.moveTo(X,-1*u);x.lineTo(X,-h)}
+  x.lineWidth=.07*u;x.strokeStyle='rgba(28,30,34,.3)';x.stroke();x.setLineDash([]);
+  // Mittellinie mit mm-Teilung
+  x.beginPath();x.moveTo(0,-5.5*u);x.lineTo(0,-GH+8*u);x.lineWidth=.1*u;x.strokeStyle=thin;x.stroke();
+  // mm-Skala an der Zeichenkante, 0 in der Mitte
+  x.beginPath();
+  for(let m=-72;m<=72;m++){const l=m%10===0?3.6:m%5===0?2.6:1.5;x.moveTo(m*u,0);x.lineTo(m*u,-l*u)}
+  x.lineWidth=.12*u;x.strokeStyle=ink;x.stroke();
+  x.fillStyle=ink;x.textBaseline='alphabetic';x.font=(2.4*u)+'px system-ui,sans-serif';
+  for(let cm=-7;cm<=7;cm++){if(!cm||Math.abs(cm)===3||Math.abs(cm)===4)continue;x.fillText(String(Math.abs(cm)),cm*10*u,-4.4*u)}
+  x.beginPath();x.moveTo(0,0);x.lineTo(0,-2.4*u);x.lineWidth=.25*u;x.strokeStyle='rgba(178,34,34,.9)';x.stroke();
+  // Drehknopf
+  const ky=-GH*.74;x.beginPath();x.arc(0,ky,4.6*u,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.45)';x.fill();x.lineWidth=.22*u;x.strokeStyle='rgba(70,95,120,.6)';x.stroke();
+  x.beginPath();x.arc(0,ky,2.4*u,-2.6,1.2);x.lineWidth=.28*u;x.stroke();
+  const ea=1.2,ex=Math.cos(ea)*2.4*u,ey=ky+Math.sin(ea)*2.4*u;x.beginPath();x.moveTo(ex+1*u,ey-.6*u);x.lineTo(ex,ey);x.lineTo(ex-.2*u,ey-1.2*u);x.stroke();
   x.setTransform(1,0,0,1,0,0);
 }
 function drawCmp(x,k,st){
@@ -2395,7 +2405,7 @@ window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>change
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v14';
+const APP_V='v15';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
