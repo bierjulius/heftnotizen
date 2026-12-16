@@ -87,7 +87,7 @@ body.empty #bar>*{visibility:hidden}
     <button data-act="math" aria-label="Werkzeuge" title="Werkzeuge: Geodreieck, Zirkel, Koordinatensystem, Graph, Uhr"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.1L3.5 17.2a1.8 1.8 0 002.5 2.5l5.8-5.8a4 4 0 005.1-5.4l-2.6 2.6-2.3-.4-.4-2.3z"/></svg></button>
     <button data-act="image" aria-label="Bild einfügen" title="Bild oder Foto einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
     <button data-act="applet" aria-label="Applet einfügen" title="HTML-Applet oder GeoGebra einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M9.5 12l-2.5 2.5 2.5 2.5M14.5 12l2.5 2.5-2.5 2.5"/></svg></button>
-    <button data-act="pdfin" aria-label="PDF importieren" title="PDF importieren"><svg viewBox="0 0 24 24"><path d="M6 2.5h8.5l4 4V21.5H6z"/><path d="M14.5 2.5v4h4"/><text x="12.25" y="16.4" text-anchor="middle" font-size="5.4" font-weight="800" font-family="system-ui,sans-serif" fill="currentColor" stroke="none" letter-spacing="-.25">PDF</text></svg></button>
+    <button data-act="pdfin" aria-label="PDF importieren" title="PDF importieren"><svg viewBox="0 0 24 24"><path d="M10 21.5H4.5v-19h9l4.5 4.5V11"/><path d="M13.5 2.5V7H18"/><text x="16.6" y="20.6" text-anchor="middle" font-size="8.4" font-weight="900" font-family="system-ui,sans-serif" fill="currentColor" stroke="none" letter-spacing="-.4">PDF</text></svg></button>
     <button data-act="pdfout" aria-label="Als PDF teilen oder sichern" title="Stunde als PDF teilen oder sichern"><svg viewBox="0 0 24 24"><path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/></svg></button>
   </div>
   <div class="grp end">
@@ -2539,7 +2539,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v19';
+const APP_V='v20';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
