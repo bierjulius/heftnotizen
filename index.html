@@ -259,6 +259,7 @@ body.empty #bar>*{visibility:hidden}
     <button class="txt" data-l="cloud">Cloud</button>
     <input type="file" id="impFile" accept=".json,application/json" hidden>
     <span id="lStore"></span>
+    <span id="lVer" style="margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap"></span>
   </footer>
 </section>
 <div id="pop" role="dialog"></div>
@@ -2716,7 +2717,8 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v32';
+const APP_V='v33';
+$('lVer').textContent='Version '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
