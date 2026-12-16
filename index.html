@@ -425,7 +425,11 @@ const touches=new Map();
 
 const NP=()=>B?B.pages.length:0;
 // Breite des Hefts = breiteste Seite; Seiten liegen linksbündig untereinander
-const BW=()=>{let m=PW;if(B)for(const p of B.pages)if(p.w>m)m=p.w;return m};
+const BW=()=>{let m=0;if(B)for(const p of B.pages)m=Math.max(m,pW(p));return m||PW};
+// Breiteste der gerade sichtbaren Seiten: auf diese Breite wird höchstens herausgezoomt
+function visW(z=view.z,y=view.y){if(!B||!B.pages.length)return BW();const P=B.pages,y1=y+H/z;let t=GAP/2,m=0;for(const p of P){const h=pH(p);if(t<y1&&t+h>y)m=Math.max(m,pW(p));t+=h+GAP}return m||BW()}
+function settle(now){if(!B||!W||gest)return;const zm=W/visW();if(view.z>=zm*.995)return;const cy=view.y+H/2/view.z,y=cy-H/2/zm;
+  if(now){view.z=zm;view.x=0;view.y=y;clampView();return}animateTo(zm,0,y)}
 const fitZ=()=>W/BW();
 const clampZ=z=>Math.min(fitZ()*5,Math.max(fitZ(),z));
 function pageTop(i){const P=B?B.pages:[];let t=GAP/2;for(let j=0;j<i;j++)t+=pH(P[j])+GAP;return t}
@@ -445,7 +449,7 @@ function resize(){
   W=r.width;H=r.height;ox=r.left;oy=r.top;DPR=window.devicePixelRatio||1;
   if(!W||!H)return;
   for(const c of cv){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR);c.style.width=W+'px';c.style.height=H+'px'}
-  view.z=clampZ(fitZ()*rel);view.y=top;clampView();draw(7);
+  view.z=clampZ(fitZ()*rel);view.y=top;clampView();settle(true);draw(7);
 }
 new ResizeObserver(resize).observe(stage);
 
@@ -1981,8 +1985,8 @@ function gEnd(){
   if(gest&&gest.over>=OVER){gest=null;tap=null;addPageEnd();draw(7);return}
   if(tap&&tap.n===1&&!tap.mv&&t-tap.t<300&&tap.p){const c=toC(tap.p.sx,tap.p.sy);shapeTap(c)}
   else if(tap&&tap.n===2&&!tap.mv&&t-tap.t<350){if(t-lastTap<500){fit();lastTap=0}else lastTap=t}
-  else if(gest&&lastC&&t-lastC.t<80&&Math.hypot(vel.x,vel.y)>.15)glide(vel.x,vel.y);
-  tap=null;gest=null;markCur();
+  else if(gest&&lastC&&t-lastC.t<80&&Math.hypot(vel.x,vel.y)>.15){glide(vel.x,vel.y);tap=null;gest=null;markCur();return}
+  tap=null;gest=null;markCur();settle();
 }
 function glide(vx,vy){
   const id=++glideId;let last=performance.now();
@@ -1991,7 +1995,7 @@ function glide(vx,vy){
     const dt=Math.min(32,t-last);last=t;
     view.x-=vx*dt/view.z;view.y-=vy*dt/view.z;clampView();draw(7);
     const k=Math.pow(.995,dt);vx*=k;vy*=k;
-    if(Math.hypot(vx,vy)>.02)requestAnimationFrame(f);else markCur();
+    if(Math.hypot(vx,vy)>.02)requestAnimationFrame(f);else{markCur();settle()}
   };
   requestAnimationFrame(f);
 }
@@ -2001,11 +2005,11 @@ function animateTo(z,x,y){
     if(id!==glideId)return;
     const k=Math.min(1,(t-t0)/220),e=1-Math.pow(1-k,3);
     view.z=s.z+(z-s.z)*e;view.x=s.x+(x-s.x)*e;view.y=s.y+(y-s.y)*e;clampView();draw(7);
-    if(k<1)requestAnimationFrame(f);else markCur();
+    if(k<1)requestAnimationFrame(f);else{markCur();settle()}
   };
   requestAnimationFrame(f);
 }
-function fit(){const z=fitZ(),cy=view.y+H/2/view.z;animateTo(z,0,cy-H/2/z)}
+function fit(){const cy=view.y+H/2/view.z,p=B&&B.pages[pageAt(cy)],z=W/(p?pW(p):BW());animateTo(z,0,cy-H/2/z)}
 function goPage(i){animateTo(view.z,view.x,pageTop(i)-GAP/2)}
 
 stage.addEventListener('wheel',e=>{
@@ -2014,7 +2018,7 @@ stage.addEventListener('wheel',e=>{
   const p=pt(e);
   if(e.ctrlKey||e.metaKey){const a=toC(p.sx,p.sy);view.z=clampZ(view.z*Math.exp(-e.deltaY*.01));view.x=a.x-p.sx/view.z;view.y=a.y-p.sy/view.z}
   else{const m=e.deltaMode===1?16:1;view.x+=e.deltaX*m/view.z;view.y+=e.deltaY*m/view.z}
-  clampView();draw(7);clearTimeout(wheelT);wheelT=setTimeout(markCur,200);
+  clampView();draw(7);clearTimeout(wheelT);wheelT=setTimeout(()=>{markCur();settle()},200);
 },{passive:false});
 let wheelT=0;
 stage.addEventListener('touchstart',e=>{if(!onUI(e))e.preventDefault()},{passive:false});
@@ -2272,7 +2276,7 @@ async function activate(id){
   const m=metaOf(id),cid=m?m.cls:isClassDoc(id)?id.slice(6):null;if(cid){const y=yearOf(cid);if(y)lib.year=y.id;lib.cls=cid}
   const v=lib.views[id];
   if(v&&W){view.z=clampZ(fitZ()*v.r);view.x=v.x;view.y=v.y}else{view.z=fitZ();view.x=0;view.y=0}
-  clampView();saveLib();renderTabs();buttons();draw(7);refreshPanel(true);
+  clampView();settle(true);saveLib();renderTabs();buttons();draw(7);refreshPanel(true);
 }
 function closeTab(id,quiet){
   const o=open.get(id);if(o)saveBook(o.book,true);
@@ -2754,8 +2758,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v42';
-const APP_VER='1.2.5';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v43';
+const APP_VER='1.2.6';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
