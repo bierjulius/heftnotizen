@@ -2189,7 +2189,7 @@ const acts={
     const D=document,el=D.documentElement;
     if(D.fullscreenElement||D.webkitFullscreenElement){(D.exitFullscreen||D.webkitExitFullscreen).call(D)}
     else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500));else toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500)}},
-  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),gnout:()=>exportGoodNotes(),share:()=>shareDialog(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),calc:()=>{const w=window.open('https://classpad.net/','classpad');if(!w)location.href='https://classpad.net/'},dim:()=>{tool=tool==='dim'?'pen':'dim';closePop();buttons();if(tool==='dim')toast('Bemaßung: Strecke oder Winkel mit dem Stift nachfahren, Fläche schraffieren',3500)},paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
+  geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),gnout:()=>exportGoodNotes(),share:()=>shareDialog(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),dim:()=>{tool=tool==='dim'?'pen':'dim';closePop();buttons();if(tool==='dim')toast('Bemaßung: Strecke oder Winkel mit dem Stift nachfahren, Fläche schraffieren',3500)},paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
   panel(){pagesEl.classList.toggle('on');refreshPanel(true);buttons()},
   prev:f=>prevYear(f===true)
 };
@@ -2237,8 +2237,8 @@ function openPop(kind,anchor,slot){
     pop.innerHTML='<h4>Abbildung (die Auswahl bleibt, das Bild kommt dazu)</h4><div class="mt">'+[['mirror','Achsenspiegelung'],['point','Punktspiegelung'],['rot','Drehung'],['trans','Verschiebung']].map(([a,l])=>`<button data-xf="${a}">${l}</button>`).join('')+'</div>';}
   else if(kind==='math'){
     const ic={geo:'<path d="M2 18h20L12 7z"/><path d="M8.2 18a3.8 3.8 0 017.6 0"/><path d="M5 18v-1.5M8 18v-1M16 18v-1M19 18v-1.5"/>',cmp:'<circle cx="12" cy="4.5" r="1.6"/><path d="M11.2 6L6 20.5M12.8 6L18 20.5M8.6 13.5h6.8"/>',
-      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',calc:'<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8z"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.6"/>',dim:'<path d="M3 7v10M21 7v10M3 12h18M6.5 9L3.5 12l3 3M17.5 9l3 3-3 3"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',share:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',pdfout:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',gnout:'<path d="M6 3h12v18H6z"/><path d="M9 3v18"/><path d="M13.5 16V8.5M11 11l2.5-2.5L16 11"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
-    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false],['calc','Taschenrechner (ClassPad.net, öffnet sich neben dem Heft)',false],['dim','Bemaßung: Strecke oder Winkel nachfahren, Fläche schraffieren',tool==='dim']];
+      coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',dim:'<path d="M3 7v10M21 7v10M3 12h18M6.5 9L3.5 12l3 3M17.5 9l3 3-3 3"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',share:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',pdfout:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',gnout:'<path d="M6 3h12v18H6z"/><path d="M9 3v18"/><path d="M13.5 16V8.5M11 11l2.5-2.5L16 11"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
+    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false],['dim','Bemaßung: Strecke oder Winkel nachfahren, Fläche schraffieren',tool==='dim']];
     pop.innerHTML='<div class="mi">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24">${ic[a]}</svg></button>`).join('')+'</div>';}
   pop.classList.add('on');
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth;
@@ -2895,8 +2895,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v47';
-const APP_VER='1.4.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v48';
+const APP_VER='1.4.1';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
