@@ -1267,13 +1267,16 @@ function dimFinish(a){
     const C=closedShapes(pg).filter(f=>{let n=0;for(const [x,y] of P)if(inPolyV(x,y,f.V))n++;return inPolyV(cx,cy,f.V)&&n>=P.length*.7}).sort((u,v)=>u.A-v.A)[0];
     if(!C){toast('Keine geschlossene Fläche unter der Schraffur gefunden',2500);draw(4);return}
     let gx=0,gy=0;if(C.ell){gx=C.ell.cx;gy=C.ell.cy}else{let A2=0;for(let i=0;i<C.V.length;i++){const p=C.V[i],q=C.V[(i+1)%C.V.length],k=p[0]*q[1]-q[0]*p[1];A2+=k;gx+=(p[0]+q[0])*k;gy+=(p[1]+q[1])*k}if(Math.abs(A2)>1e-6){gx/=3*A2;gy/=3*A2}else{gx=cx;gy=cy}}
-    add(textLines(areaLabel(C.A),gx,gy,0,h));msg='Flächeninhalt';
+    add(textLines(areaLabel(C.A),gx,gy-.8*h,0,h));msg='Flächeninhalt';
   }else{
     const r=recognize(flat);
     if(r&&r.sh){   // geschlossen nachgefahren: Fläche der Form
-      const s2=r.sh.k==='poly'?snapShape(r,pi).sh:r.sh;const A=s2.k==='ell'?Math.PI*s2.rx*s2.ry:polyArea(shHandles(s2));
-      const V=s2.k==='ell'?[[s2.cx,s2.cy]]:shHandles(s2),gx=V.reduce((m,v)=>m+v[0],0)/V.length,gy=V.reduce((m,v)=>m+v[1],0)/V.length;
-      add(textLines(areaLabel(A),gx,gy,0,h));msg='Flächeninhalt';
+      let s2=r.sh.k==='poly'?snapShape(r,pi).sh:r.sh;
+      if(s2.k==='ell'){const m=pg.s.find(t=>t.sh&&t.sh.k==='ell'&&Math.hypot(t.sh.cx-s2.cx,t.sh.cy-s2.cy)<Math.max(4*MM,.2*s2.rx)&&Math.abs(t.sh.rx-s2.rx)<.2*t.sh.rx&&Math.abs(t.sh.ry-s2.ry)<.2*t.sh.ry);if(m)s2=m.sh}
+      const HV=s2.k==='ell'?null:shHandles(s2),A=s2.k==='ell'?Math.PI*s2.rx*s2.ry:polyArea(HV);
+      let U=0;if(s2.k==='ell'){const a=s2.rx,b=s2.ry;U=Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b)))}else for(let i=0;i<HV.length;i++){const p=HV[i],q=HV[(i+1)%HV.length];U+=Math.hypot(q[0]-p[0],q[1]-p[1])}
+      const V=s2.k==='ell'?[[s2.cx,s2.cy]]:HV,gx=V.reduce((m,v)=>m+v[0],0)/V.length,gy=V.reduce((m,v)=>m+v[1],0)/V.length;
+      add(textLines('u = '+fmtNum(U/(10*MM))+' cm',gx,gy+.8*h,0,h));msg='Umfang';
     }else{
       let V=rdp(P,Math.max(1.5*MM,.12*diag));
       if(V.length===3){const l1=Math.hypot(V[0][0]-V[1][0],V[0][1]-V[1][1]),l2=Math.hypot(V[2][0]-V[1][0],V[2][1]-V[1][1]);if(Math.min(l1,l2)<.15*Math.max(l1,l2)||Math.min(l1,l2)<3*MM)V=[V[0],V[2]]}
@@ -2847,8 +2850,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v44';
-const APP_VER='1.3.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v45';
+const APP_VER='1.3.1';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
