@@ -88,6 +88,7 @@ body.empty #bar>*{visibility:hidden}
     <button data-act="image" aria-label="Bild einfügen" title="Bild oder Foto einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
     <button data-act="applet" aria-label="Applet einfügen" title="HTML-Applet oder GeoGebra einfügen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M9.5 12l-2.5 2.5 2.5 2.5M14.5 12l2.5 2.5-2.5 2.5"/></svg></button>
     <button data-act="pdfin" aria-label="PDF importieren" title="PDF importieren"><svg viewBox="0 0 24 24"><path d="M10 21.5H4.5v-19h9l4.5 4.5V11"/><path d="M13.5 2.5V7H18"/><text x="16.6" y="20.6" text-anchor="middle" font-size="8.4" font-weight="900" font-family="system-ui,sans-serif" fill="currentColor" stroke="none" letter-spacing="-.4">PDF</text></svg></button>
+    <button data-act="share" aria-label="Teilen" title="Teilen: als PDF oder GoodNotes-Datei"><svg viewBox="0 0 24 24"><path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/></svg></button>
   </div>
   <div class="grp">
     <button data-act="prev" aria-label="Letztes Jahr" title="Letztes Jahr: Stunden der zugeordneten Vorjahresklasse öffnen, nochmal tippen springt zurück. Lange drücken: andere Klasse zuordnen"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
@@ -418,7 +419,7 @@ async function loadLib(){
 // ===== Ansicht =====
 const view={x:0,y:0,z:1};
 let W=0,H=0,DPR=1,ox=0,oy=0,need=0,glideId=0;
-let tool='pen',col=0,wid=1,emode='precise',esize=1;
+let tool='pen',col=0,wid=1,emode='stroke',esize=1;   // Start: Strichradierer
 let act=null,gest=null,tap=null,lastTap=0,palmView=null,palmT=0,vel={x:0,y:0},lastC=null,sel=null;
 const touches=new Map();
 
@@ -1597,8 +1598,8 @@ async function pdfAsImage(file){
   }catch(e){console.error(e);toast('PDF konnte nicht gelesen werden: '+e.message,5000)}
 }
 async function importPDF(file){
-  const opts={here:'Hinter der aktuellen Seite einfügen',img:'Als Bild in die aktuelle Seite',new:'Als neue Stunde'},fl=pdfFromLib;pdfFromLib=false;
-  const r=fl?{w:'new'}:await ask({title:'PDF importieren',text:'„'+file.name+'“: Jede PDF-Seite wird zu einer Heftseite, auf der du schreiben kannst.',fields:[{k:'w',type:'radio',opts:B?opts:{new:opts.new},value:B?'here':'new'}],ok:'Importieren'});
+  const opts={here:'Neue Seiten',img:'Als Bild',new:'Neue Stunde'},hint={here:'Jede PDF-Seite wird zu einer Heftseite hinter der aktuellen Seite',img:'Erste PDF-Seite als verschiebbares Bild in die aktuelle Seite',new:'Eigene Stunde in dieser Klasse, eine Heftseite je PDF-Seite'},fl=pdfFromLib;pdfFromLib=false;
+  const r=fl?{w:'new'}:await ask({title:'PDF importieren',text:'„'+file.name+'“',fields:[{k:'w',type:'seg',label:'Einfügen als',opts:B?opts:{new:opts.new},value:B?'here':'new',hint}],ok:'Importieren'});
   if(!r)return;
   if(r.w==='img')return pdfAsImage(file);
   if(r.w==='new'&&!lib.cls){toast('Wähle zuerst in der Bibliothek eine Klasse.',4000);showLib();return}
@@ -1678,8 +1679,8 @@ function normUrl(u){
 }
 async function insertApplet(){
   if(!B)return;
-  const r=await ask({title:'Applet einfügen',text:'GeoGebra-Link (z. B. geogebra.org/m/abc123), eine andere Internetadresse oder eine eigene HTML-Datei, die auch offline läuft.',
-    fields:[{k:'kind',type:'radio',opts:{url:'Adresse (URL)',file:'HTML-Datei vom Gerät'},value:'url'},{k:'u',type:'area',label:'Adresse',value:'',ph:'https://www.geogebra.org/m/…'}],ok:'Weiter'});
+  const r=await ask({title:'Applet einfügen',
+    fields:[{k:'kind',type:'seg',label:'Quelle',opts:{url:'Internetadresse',file:'HTML-Datei'},value:'url',hint:{url:'GeoGebra-Link (z. B. geogebra.org/m/abc123) oder eine andere Webseite',file:'Eigene HTML-Datei vom Gerät, läuft auch offline'}},{k:'u',type:'area',label:'Adresse',value:'',ph:'https://www.geogebra.org/m/…',showIf:['kind','url']}],ok:'Weiter'});
   if(!r)return;
   if(r.kind==='file'){htmlPickCb=async f=>{const t=await f.text();placeApplet({kind:'html',src:t,name:f.name})};htmlPick.click();return}
   const n=normUrl(r.u||'');if(!n||!r.u.trim()){toast('Bitte eine gültige Adresse eingeben.',3500);return}
@@ -2096,7 +2097,7 @@ function openPop(kind,anchor,slot){
   else if(kind==='math'){
     const ic={geo:'<path d="M2 18h20L12 7z"/><path d="M8.2 18a3.8 3.8 0 017.6 0"/><path d="M5 18v-1.5M8 18v-1M16 18v-1M19 18v-1.5"/>',cmp:'<circle cx="12" cy="4.5" r="1.6"/><path d="M11.2 6L6 20.5M12.8 6L18 20.5M8.6 13.5h6.8"/>',
       coord:'<path d="M5 21V3M3 19h18M5 3L3.2 5.5M5 3l1.8 2.5M21 19l-2.5-1.8M21 19l-2.5 1.8"/>',graph:'<path d="M3 20h18M12 21V3"/><path d="M5.5 5c2.5 12.5 10.5 12.5 13 0" stroke-width="2.2"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/>',share:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',pdfout:'<path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/>',gnout:'<path d="M6 3h12v18H6z"/><path d="M9 3v18"/><path d="M13.5 16V8.5M11 11l2.5-2.5L16 11"/>',paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>'};
-    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false],['share','Teilen / Exportieren',false]];if(clip)it.push(['paste','Einfügen',false]);
+    const it=[['geo','Geodreieck',!!(T&&T.geo)],['cmp','Zirkel',!!(T&&T.cmp)],['coord','Koordinatensystem',false],['graph','Funktionsgraph',false],['timer','Uhr (Timer/Stoppuhr)',false]];
     pop.innerHTML='<div class="mi">'+it.map(([a,l,on])=>`<button data-ma="${a}" aria-pressed="${on}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24">${ic[a]}</svg></button>`).join('')+'</div>';}
   pop.classList.add('on');
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth;
@@ -2706,7 +2707,7 @@ async function cloudDialog(){
     const ok=await cloudSync(false);if(ok)toast('Abgleich fertig',2000);renderLib();return}
   if(cloud.prov&&!cloud.tok&&avail.includes(cloud.prov)){return cloudLogin(cloud.prov)}
   if(!avail.length){toast('Die Cloud-Anbindung ist noch nicht eingerichtet.',4000);return}
-  const r=await ask({title:'Mit der Cloud abgleichen',text:'Jede Stunde wird als eigene Datei im App-Ordner gespeichert. Auf jedem Gerät mit demselben Konto anmelden, dann gleicht die App automatisch ab.',fields:[{k:'p',type:'radio',opts:Object.fromEntries(avail.map(k=>[k,PROV[k].name])),value:avail[0]}],ok:'Anmelden'});
+  const r=await ask({title:'Mit der Cloud abgleichen',text:'Jede Stunde wird als eigene Datei im App-Ordner gespeichert. Auf jedem Gerät mit demselben Konto anmelden, dann gleicht die App automatisch ab.',fields:[{k:'p',type:'seg',label:'Dienst',opts:Object.fromEntries(avail.map(k=>[k,PROV[k].name])),value:avail[0]}],ok:'Anmelden'});
   if(r&&r.p)cloudLogin(r.p);
 }
 
@@ -2753,8 +2754,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v40';
-const APP_VER='1.2.3';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v41';
+const APP_VER='1.2.4';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
