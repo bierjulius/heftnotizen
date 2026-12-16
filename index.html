@@ -1137,12 +1137,12 @@ function fitSpline(p){   // deutlich gekrümmte, offene Kurve -> Spline, sonst n
   }
   if(!best)best=anyB
   const v=best;return{p:splPts(v),sh:{k:'spl',v}}}
-const SNAP=3*MM;
+const SNAP=4*MM;
 const shPts=h=>h.k==='spl'?splPts(h.v):h.k==='line'?line({x:h.v[0],y:h.v[1]},{x:h.v[2],y:h.v[3]},.5):h.k==='ell'?ellPts(h.cx,h.cy,h.rx,h.ry):polyPts(h.v.reduce((r,v,i)=>(i%2?r[r.length-1].push(v):r.push([v]),r),[]));
 const shHandles=h=>h.k==='ell'?[[h.cx+h.rx,h.cy],[h.cx,h.cy+h.ry],[h.cx-h.rx,h.cy],[h.cx,h.cy-h.ry]]:h.v.reduce((r,v,i)=>(i%2?r[r.length-1].push(v):r.push([v]),r),[]);
-function snapPts(pi,skip){const r=[];for(const s of B.pages[pi].s){if(!s.sh||s===skip)continue;
+function snapPts(pi,skip){const r=[];for(const s of B.pages[pi].s){if(!s.sh||s===skip||skip instanceof Set&&skip.has(s))continue;
   if(s.sh.k==='ell')r.push([s.sh.cx,s.sh.cy]);r.push(...shHandles(s.sh))}return r}
-function snapTo(x,y,P){let best=null,bd=Math.max(SNAP,12/view.z);for(const q of P){const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;best=q}}return best?[best[0],best[1]]:[x,y]}
+function snapTo(x,y,P){let best=null,bd=Math.max(SNAP,16/view.z);for(const q of P){const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;best=q}}return best?[best[0],best[1]]:[x,y]}
 function snapShape(r,pi){const P=snapPts(pi,null);if(!P.length)return r;const h=r.sh;
   if(h.k==='poly'){const v=h.v.slice();for(let i=0;i<v.length;i+=2){const q=snapTo(v[i],v[i+1],P);v[i]=q[0];v[i+1]=q[1]}const n={k:'poly',v};return{p:shPts(n),sh:n}}
   const q=snapTo(h.cx,h.cy,P);const n={...h,cx:q[0],cy:q[1]};return{p:shPts(n),sh:n}}
@@ -1154,27 +1154,38 @@ function shHit(s,x,y){const R=16/view.z,p=s.p;
 function shapeTap(c){const pi=pageAt(c.y),pg=B&&B.pages[pi];shSel=null;
   if(pg){const y=c.y-pageTop(pi);for(let i=pg.s.length-1;i>=0;i--){const s=pg.s[i];
     if(s.gr&&lineHit(s,c.x,y)){openGraphPanel(pi,s.gr,s.c,s.w);break}
-    if(s.sh&&shHit(s,c.x,y)){shSel={pi,s};break}}}
+    if(s.sh&&shHit(s,c.x,y)){shSel={pi,s,grp:shGroup(pi,s)};break}}}
   if(!shSel){const h=hitImg(c);if(h){if(!(sel&&sel.img&&sel.img.im===h.im))selImg(h.pi,h.im)}else if(sel)sel=null}else if(sel)sel=null;
   draw(4)}
-function shHandleAt(c){if(!shSel)return -1;const t=pageTop(shSel.pi),H=shHandles(shSel.s.sh);let bi=-1,bd=24/view.z;
+// Verbundene Formen (gemeinsame Punkte) werden zusammen ausgewählt; ein gemeinsamer Punkt bewegt alle Formen mit
+const vPts=h=>h&&h.v&&h.k!=='ell'?h.v.reduce((r,v,i)=>(i%2?r[r.length-1].push(v):r.push([v]),r),[]):[];
+function shGroup(pi,s0){const pg=B.pages[pi],G=[s0],E=.6;if(s0.sh.k==='ell')return G;
+  for(let k=0;k<G.length;k++){const P=vPts(G[k].sh);for(const s of pg.s){if(!s.sh||s.sh.k==='ell'||G.includes(s))continue;
+    if(vPts(s.sh).some(q=>P.some(r=>Math.hypot(q[0]-r[0],q[1]-r[1])<E)))G.push(s)}}return G}
+function shGH(){if(!shSel)return[];const H=[];   // Griffe: [x,y,[{s,i}]]  (Ellipse: i<0 = Radius-Griff)
+  if(shSel.s.sh.k==='ell'){shHandles(shSel.s.sh).forEach(([x,y],i)=>H.push([x,y,[{s:shSel.s,i:-1-i}]]));return H}
+  for(const s of shSel.grp)vPts(s.sh).forEach(([x,y],i)=>{const o=H.find(h=>Math.hypot(h[0]-x,h[1]-y)<.6);if(o)o[2].push({s,i});else H.push([x,y,[{s,i}]])});return H}
+function shHandleAt(c){if(!shSel)return -1;const t=pageTop(shSel.pi),H=shGH();let bi=-1,bd=24/view.z;
   H.forEach(([x,y],i)=>{const d=Math.hypot(x-c.x,y+t-c.y);if(d<bd){bd=d;bi=i}});return bi}
-function shDrag(c){const {pi,s}=shSel,h=s.sh,x=c.x,y=c.y-pageTop(pi);
-  if(h.k==='ell'){const m=2*MM;let rx=h.rx,ry=h.ry;if(act.h%2)ry=Math.max(m,Math.abs(y-h.cy));else rx=Math.max(m,Math.abs(x-h.cx));
-    if(Math.abs(rx-ry)<Math.max(2*MM,.06*Math.max(rx,ry))){if(act.h%2)ry=rx;else rx=ry}act.tmp={...h,rx,ry};return}
-  const q=snapTo(x,y,snapPts(pi,s)),v=h.v.slice();v[act.h*2]=q[0];v[act.h*2+1]=q[1];act.tmp={k:h.k,v}}
-function shCommit(a){if(!a.tmp||!shSel){draw(4);return}const {pi,s}=shSel,pg=B.pages[pi];
-  const n=bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),sh:a.tmp,p:shPts(a.tmp)});
-  pushUndo();pg.s=pg.s.map(q=>q===s?n:q);shSel={pi,s:n};changed()}
+function shAct(id,hi,touch){const H=shGH();return{k:'shape',id,h:hi,H,tmp:null,set:new Set(shSel.grp),touch}}
+function shDrag(c){const {pi}=shSel,x=c.x,y=c.y-pageTop(pi),hd=act.H[act.h];
+  if(hd[2][0].i<0){const s=hd[2][0].s,h=s.sh,hi=-1-hd[2][0].i,m=2*MM;let rx=h.rx,ry=h.ry;if(hi%2)ry=Math.max(m,Math.abs(y-h.cy));else rx=Math.max(m,Math.abs(x-h.cx));
+    if(Math.abs(rx-ry)<Math.max(2*MM,.06*Math.max(rx,ry))){if(hi%2)ry=rx;else rx=ry}act.tmp=new Map([[s,{...h,rx,ry}]]);return}
+  const q=snapTo(x,y,snapPts(pi,new Set(shSel.grp))),T=new Map();
+  for(const {s,i} of hd[2]){const h=T.get(s)||s.sh,v=h.v.slice();v[i*2]=q[0];v[i*2+1]=q[1];T.set(s,{k:h.k,v})}act.tmp=T}
+function shCommit(a){if(!a.tmp||!shSel){draw(4);return}const {pi}=shSel,pg=B.pages[pi],M=new Map();
+  for(const [s,h] of a.tmp)M.set(s,bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),sh:h,p:shPts(h)}));
+  pushUndo();pg.s=pg.s.map(q=>M.get(q)||q);shSel={pi,s:M.get(shSel.s)||shSel.s,grp:shSel.grp.map(q=>M.get(q)||q)};changed()}
 function drawShSel(x){
-  if(!shSel)return;const pg=B.pages[shSel.pi];if(!pg||!pg.s.includes(shSel.s)){shSel=null;return}
-  const t=pageTop(shSel.pi);setT(x,t);let h=shSel.s.sh;
-  if(act&&act.k==='shape'&&act.tmp){h=act.tmp;ink(x,shSel.s,centerPath(shPts(h)))}
-  x.setLineDash([6/view.z,5/view.z]);x.lineWidth=1.2/view.z;x.strokeStyle='#1f5fe0';
-  if(h.k==='spl'){x.beginPath();x.moveTo(h.v[0],h.v[1]);for(let i=2;i<h.v.length;i+=2)x.lineTo(h.v[i],h.v[i+1]);x.stroke()}
-  if(h.k==='ell'){x.beginPath();x.moveTo(h.cx-h.rx,h.cy);x.lineTo(h.cx+h.rx,h.cy);x.moveTo(h.cx,h.cy-h.ry);x.lineTo(h.cx,h.cy+h.ry);x.stroke()}
-  x.setLineDash([]);
-  for(const [hx,hy] of shHandles(h)){x.beginPath();x.arc(hx,hy,9/view.z,0,Math.PI*2);x.fillStyle='rgba(31,95,224,.85)';x.fill();x.lineWidth=2/view.z;x.strokeStyle='#fff';x.stroke()}
+  if(!shSel)return;const pg=B.pages[shSel.pi];if(!pg||!shSel.grp.every(q=>pg.s.includes(q))){shSel=null;return}
+  const t=pageTop(shSel.pi);setT(x,t);const T=act&&act.k==='shape'?(act.tmp||new Map()):null;
+  for(const s of shSel.grp){let h=s.sh;if(T){if(T.has(s))h=T.get(s);ink(x,s,T.has(s)?centerPath(shPts(h)):s.path||(s.path=centerPath(s.p)))}
+    x.setLineDash([6/view.z,5/view.z]);x.lineWidth=1.2/view.z;x.strokeStyle='#1f5fe0';
+    if(h.k==='spl'){x.beginPath();x.moveTo(h.v[0],h.v[1]);for(let i=2;i<h.v.length;i+=2)x.lineTo(h.v[i],h.v[i+1]);x.stroke()}
+    if(h.k==='ell'){x.beginPath();x.moveTo(h.cx-h.rx,h.cy);x.lineTo(h.cx+h.rx,h.cy);x.moveTo(h.cx,h.cy-h.ry);x.lineTo(h.cx,h.cy+h.ry);x.stroke()}
+    x.setLineDash([])}
+  let H=shGH();if(T){H=H.map(([hx,hy,R])=>{const r=R[0],h=T.get(r.s);if(!h)return[hx,hy,R];if(r.i<0){const p=shHandles(h)[-1-r.i];return[p[0],p[1],R]}return[h.v[r.i*2],h.v[r.i*2+1],R]})}
+  for(const [hx,hy,R] of H){x.beginPath();x.arc(hx,hy,(R.length>1?11:9)/view.z,0,Math.PI*2);x.fillStyle=R.length>1?'rgba(212,32,32,.85)':'rgba(31,95,224,.85)';x.fill();x.lineWidth=2/view.z;x.strokeStyle='#fff';x.stroke()}
 }
 
 // ===== Laserpointer: Strich verblasst nach kurzer Zeit =====
@@ -1770,7 +1781,7 @@ stage.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'){
     if(act)return;                                   // Handballen beim Schreiben
     if(shSel&&!touches.size&&!toolG){const q=pt(e),hi=shHandleAt(toC(q.sx,q.sy));
-      if(hi>=0){act={k:'shape',id:e.pointerId,h:hi,tmp:null,set:new Set([shSel.s])};try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
+      if(hi>=0){act=shAct(e.pointerId,hi,false);try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
     if(sel&&!touches.size&&!toolG){const q=pt(e);const gr=grabSel(toC(q.sx,q.sy),e.pointerId,true);if(gr==='lock'){draw(4);return}if(gr){try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
     if(toolG){
       if(toolG.st.k==='geoMove'&&toolG.ptrs.size===1){toolG.ptrs.set(e.pointerId,pt(e));try{stage.setPointerCapture(e.pointerId)}catch(_){}geoTwoStart()}
@@ -1795,7 +1806,7 @@ stage.addEventListener('pointerdown',e=>{
   const p=pt(e),c=toC(p.sx,p.sy);
   if(xf&&sel&&!sel.img){const a=snapAbs(c);act={k:'xf',id:e.pointerId,a,b:a,r0:null,al:0};draw(4);return}
   if(xf&&!sel)xf=null;
-  if(shSel){const hi=shHandleAt(c);if(hi>=0){act={k:'shape',id:e.pointerId,h:hi,tmp:null,set:new Set([shSel.s])};draw(6);return}shSel=null;draw(4)}
+  if(shSel){const hi=shHandleAt(c);if(hi>=0){act=shAct(e.pointerId,hi,false);draw(6);return}shSel=null;draw(4)}
   const tst=toolDown(c,e.pointerType);
   if(tst){act={k:'tool',id:e.pointerId,st:tst};draw(4);return}
   if(sel){const gr=grabSel(c,e.pointerId,false);if(gr){draw(gr==='lock'?4:6);return}}
@@ -1901,8 +1912,9 @@ function finish(){
   }
   clearTimeout(a.timer);
   const s=a.s;
-  if(a.shape){s.p=a.shape.p;s.sh=a.shape.sh}
-  else if(a.straight){const P=snapPts(a.pi,null),sn=(q)=>{let b=null,bd=Math.max(2*MM,8/view.z);for(const r of P){const d=Math.hypot(r[0]-q.x,r[1]-q.y);if(d<bd){bd=d;b=r}}return b?{x:b[0],y:b[1]}:q};
+  if(a.shape){if(a.shape.sh&&a.shape.sh.k==='spl'){const P=snapPts(a.pi,null),v=a.shape.sh.v.slice(),n=v.length;if(P.length){const q0=snapTo(v[0],v[1],P),q1=snapTo(v[n-2],v[n-1],P);v[0]=q0[0];v[1]=q0[1];v[n-2]=q1[0];v[n-1]=q1[1];a.shape={p:splPts(v),sh:{k:'spl',v}}}}
+    s.p=a.shape.p;s.sh=a.shape.sh}
+  else if(a.straight){const P=snapPts(a.pi,null),sn=(q)=>{let b=null,bd=Math.max(SNAP,16/view.z);for(const r of P){const d=Math.hypot(r[0]-q.x,r[1]-q.y);if(d<bd){bd=d;b=r}}return b?{x:b[0],y:b[1]}:q};
     const p0=sn(a.p0),p1=sn(a.end);s.p=line(p0,p1,.5);if(Math.hypot(p1.x-p0.x,p1.y-p0.y)>2*MM)s.sh={k:'line',v:[p0.x,p0.y,p1.x,p1.y]}}
   else{s.p.push(a.raw.x,a.raw.y,a.rpr);s.p=smooth(s.p)}
   bbox(s);
@@ -2713,12 +2725,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAll()
 document.addEventListener('fullscreenchange',()=>buttons());document.addEventListener('webkitfullscreenchange',()=>buttons());
 window.addEventListener('pagehide',flushAll);
 
-window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.deg},sel:()=>!!sel,sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>changed(),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
+window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.deg},sel:()=>!!sel,sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>changed(),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v34';
-$('lVer').textContent='Version '+APP_V.slice(1);
+const APP_V='v35';
+const APP_VER='1.0.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+$('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
