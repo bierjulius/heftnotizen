@@ -1112,7 +1112,7 @@ let shSel=null;
 function sinePts(v){const [ax,ay,mx,my,bx,by]=v,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1,L=Math.sqrt(L2),ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
   const tm=Math.min(.95,Math.max(.05,((mx-ax)*dx+(my-ay)*dy)/L2)),h=(mx-ax)*nx+(my-ay)*ny,N=Math.max(24,Math.round(L/(2*MM))),r=[];
   for(let i=0;i<=N;i++){const t=i/N,s=t<tm?t/tm*.5:.5+(t-tm)/(1-tm)*.5,o=h*Math.sin(Math.PI*s);r.push(ax+dx*t+nx*o,ay+dy*t+ny*o,.5)}return r}
-const splPts=v=>v.length===6?sinePts(v):crPts(v);
+const splPts=v=>{if(v.length!==6)return crPts(v);const dx=v[4]-v[0],dy=v[5]-v[1],t=((v[2]-v[0])*dx+(v[3]-v[1])*dy)/(dx*dx+dy*dy||1);return t>.04&&t<.96?sinePts(v):crPts(v)};   // Scheitel außerhalb: glatter Spline, damit er auf dem Punkt liegt
 function crPts(v){const P=[];for(let i=0;i<v.length;i+=2)P.push([v[i],v[i+1]]);const n=P.length,r=[];
   for(let i=0;i<n-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(n-1,i+2)],L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),m=Math.max(4,Math.ceil(L/1.5));
     for(let k=i?1:0;k<=m;k++){const t=k/m,t2=t*t,t3=t2*t;
@@ -1174,7 +1174,15 @@ function shDrag(c){const {pi}=shSel,x=c.x,y=c.y-pageTop(pi),hd=act.H[act.h];
     if(Math.abs(rx-ry)<Math.max(2*MM,.06*Math.max(rx,ry))){if(hi%2)ry=rx;else rx=ry}act.tmp=new Map([[s,{...h,rx,ry}]]);return}
   const q=snapTo(x,y,snapPts(pi,new Set(shSel.grp))),T=new Map();
   for(const {s,i} of hd[2]){const h=T.get(s)||s.sh,v=h.v.slice();v[i*2]=q[0];v[i*2+1]=q[1];T.set(s,{k:h.k,v})}act.tmp=T}
-function shCommit(a){if(!a.tmp||!shSel){draw(4);return}const {pi}=shSel,pg=B.pages[pi],M=new Map();
+let shTap=null;
+function shMerge(hd){const R=hd[2];if(R.length!==2||R[0].s===R[1].s)return false;
+  const L=R.map(({s,i})=>{const v=vPts(s.sh);return(s.sh.k==='line'||s.sh.k==='spl')&&(i===0||i===v.length-1)?{s,v,i}:null});if(L.some(x=>!x))return false;
+  const a=L[0].i===0?L[0].v.slice().reverse():L[0].v,b=L[1].i===0?L[1].v:L[1].v.slice().reverse(),v=a.concat(b.slice(1)).flat();
+  const A=L[0].s,n=bbox({t:A.t,c:A.c,w:A.w,sh:{k:'spl',v},p:splPts(v)}),pg=B.pages[shSel.pi];
+  pushUndo();pg.s=pg.s.filter(q=>q!==L[1].s).map(q=>q===A?n:q);shSel={pi:shSel.pi,s:n,grp:shGroup(shSel.pi,n)};changed();draw(7);toast('Ecke geglättet – Rückgängig mit ↶',2200);return true}
+function shCommit(a){if(!a.tmp&&shSel){const hd=a.H[a.h],t=performance.now();   // Doppeltipp auf roten Punkt: Ecke glätten
+    if(shTap&&t-shTap.t<450&&Math.hypot(shTap.x-hd[0],shTap.y-hd[1])<1&&hd[2].length>1){shTap=null;if(shMerge(hd))return}else shTap={t,x:hd[0],y:hd[1]}}
+  if(!a.tmp||!shSel){draw(4);return}const {pi}=shSel,pg=B.pages[pi],M=new Map();
   for(const [s,h] of a.tmp)M.set(s,bbox({t:s.t,c:s.c,w:s.w,...(s.g?{g:1}:{}),sh:h,p:shPts(h)}));
   pushUndo();pg.s=pg.s.map(q=>M.get(q)||q);shSel={pi,s:M.get(shSel.s)||shSel.s,grp:shSel.grp.map(q=>M.get(q)||q)};changed()}
 function drawShSel(x){
@@ -2733,8 +2741,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v36';
-const APP_VER='1.1.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v37';
+const APP_VER='1.2.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
