@@ -1493,7 +1493,7 @@ async function exportPDF(PG=B&&PG,part=false){
     });
     const m=B.composite?{created:Date.now(),title:'alle Stunden'}:metaOf(B.id),cl=classOf(B.composite?B.cls:m&&m.cls);
     const name=((m?new Date(m.created).toISOString().slice(0,10):'')+' '+(cl?cl.name+' ':'')+(m?m.title:'Stunde')+(part?' (Auswahl)':'')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()+'.pdf';
-    const pdfBlob=doc.output('blob');if(!part)cloudPDF(pdfBlob,name,cl&&cl.name);
+    const pdfBlob=doc.output('blob');
     await giveFile(pdfBlob,name,'application/pdf');
   }catch(e){console.error(e);toast('PDF-Export fehlgeschlagen: '+e.message,5000)}
 }
@@ -2402,7 +2402,7 @@ $('impFile').addEventListener('change',async e=>{
 });
 
 // ===== Cloud-Abgleich (OneDrive oder Dropbox): eine Datei pro Stunde, Bilder/PDF-Seiten als eigene Dateien =====
-// Ordner in der Cloud: lib.json (Schuljahre, Klassen, Stundenliste) · books/<id>.json · media/<hash>.jpg|png · PDF/<Klasse>/<Stunde>.pdf
+// Ordner in der Cloud: lib.json (Schuljahre, Klassen, Stundenliste) · books/<id>.json · media/<hash>.jpg|png
 const CLIENT={onedrive:'',dropbox:'pi4hihur9ygyt68'};          // Client-IDs der App-Registrierungen
 const REDIR=location.origin+location.pathname;
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -2634,7 +2634,6 @@ function cloudWatch(){if(watchOn||!cloud.tok||document.hidden)return;watchOn=tru
   }}finally{watchOn=false;watchAb=null}})();
 }
 function cloudUnwatch(){if(watchAb)watchAb.abort()}
-async function cloudPDF(blob,name,cls){if(!cloud.tok)return;try{await P_().put('PDF/'+(cls?cls.replace(/[\\/:*?"<>|]+/g,'-')+'/':'')+name,blob);toast('PDF auch in '+P_().name+' abgelegt',2500)}catch(e){console.warn(e)}}
 // OneDrive gibt reinen Web-Apps nur 24 h gültige Refresh-Tokens. Deshalb holt die App beim Start bzw. beim Zurückkehren
 // einen neuen Code per kurzer Weiterleitung ohne Eingabe (prompt=none), solange das Microsoft-Konto angemeldet bleibt.
 function needRenew(){return cloud.prov==='onedrive'&&CLIENT.onedrive&&(cloud.tok?Date.now()-(cloud.tok.rtAt||0)>20*3600e3:cloud.wasIn)}
@@ -2717,7 +2716,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v31';
+const APP_V='v32';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
