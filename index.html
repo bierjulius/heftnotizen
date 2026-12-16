@@ -92,6 +92,7 @@ body.empty #bar>*{visibility:hidden}
     <button data-act="share" aria-label="Teilen" title="Teilen: als PDF oder GoodNotes-Datei"><svg viewBox="0 0 24 24"><path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14.5V2.8M8.6 6.2L12 2.8l3.4 3.4"/></svg></button>
   </div>
   <div class="grp">
+    <button data-act="course" hidden aria-label="Kurs öffnen" title="Kurs der Klasse öffnen (z. B. itslearning). Link in den Klassen-Einstellungen festlegen"><svg viewBox="0 0 24 24"><path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.5c3 2.3 8 2.3 11 0v-4.5"/><path d="M21.5 9.5v5"/></svg></button>
     <button data-act="prev" aria-label="Letztes Jahr" title="Letztes Jahr: Stunden der zugeordneten Vorjahresklasse öffnen, nochmal tippen springt zurück. Lange drücken: andere Klasse zuordnen"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
   </div>
   <div class="grp end">
@@ -338,6 +339,7 @@ function schoolYearName(d=new Date()){const y=d.getFullYear(),s=d.getMonth()>=7?
 const dateTitle=(d=new Date())=>d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
 const fmtDate=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 const yearOf=cid=>lib.years.find(y=>y.classes.some(c=>c.id===cid));
+const courseUrl=()=>{if(!B)return null;const m=B.composite?null:metaOf(B.id),c=classOf(B.composite?B.cls:m&&m.cls);return c&&c.url||null};
 const classOf=cid=>{for(const y of lib.years)for(const c of y.classes)if(c.id===cid)return c};
 const metaOf=id=>lib.books.find(b=>b.id===id);
 
@@ -2193,6 +2195,7 @@ const acts={
     if(D.fullscreenElement||D.webkitFullscreenElement){(D.exitFullscreen||D.webkitExitFullscreen).call(D)}
     else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500));else toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500)}},
   geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),gnout:()=>exportGoodNotes(),share:()=>shareDialog(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),calc:()=>{const u=calcLP?'https://casio-education.eu/':'https://classpad.net/note/#/tools/math';calcLP=false;if(u.includes('education')){const w=window.open(u,'classpad');if(!w)location.href=u;return}const w=window.open('','classpad');if(!w){location.href=u;return}let fresh=false;try{fresh=w.location.href==='about:blank'}catch(_){}if(fresh)w.location.href=u;w.focus()},dim:()=>{tool=tool==='dim'?'pen':'dim';closePop();buttons();if(tool==='dim')toast('Bemaßung: Strecke oder Winkel mit dem Stift nachfahren, Fläche schraffieren',3500)},paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
+  course(){const u=courseUrl();if(!u)return;const w=window.open(u,'course');if(!w)location.href=u},
   panel(){pagesEl.classList.toggle('on');refreshPanel(true);buttons()},
   prev:f=>prevYear(f===true)
 };
@@ -2319,6 +2322,7 @@ function buttons(){
   on('[data-act=panel]',()=>pagesEl.classList.contains('on'));
   on('[data-act=prev]',()=>!!(lib.pb&&B&&B.id===lib.pb.to));
   bar.querySelector('[data-act=prev]').disabled=!B;
+  {const cu=courseUrl();bar.querySelector('[data-act=course]').hidden=!cu}
   on('[data-act=math]',()=>tool==='dim'||!!(T&&(T.geo||T.cmp)));
   bar.querySelector('[data-act=undo]').disabled=!T||!T.undo.length;
   bar.querySelector('[data-act=redo]').disabled=!T||!T.redo.length;
@@ -2498,9 +2502,10 @@ const libActs={
   },
   async clsMore(b){
     const Y=lib.years.find(y=>y.id===lib.year),C=Y.classes.find(c=>c.id===b.dataset.id),n=lib.books.filter(x=>x.cls===C.id).length;
-    const r=await ask({title:'Klasse '+C.name,fields:[{k:'name',label:'Name',value:C.name}],ok:'Umbenennen',extra:'Klasse löschen'});if(!r)return;
+    const r=await ask({title:'Klasse '+C.name,fields:[{k:'name',label:'Name',value:C.name},{k:'url',label:'Kurs-Link (z. B. itslearning)',value:C.url||'',ph:'https://…'}],ok:'Speichern',extra:'Klasse löschen'});if(!r)return;
     if(r.extra){if(await confirmDel('Klasse „'+C.name+'“ löschen?',n+(n===1?' Stunde wird':' Stunden werden')+' endgültig gelöscht.')){await delClassBooks(C.id);Y.classes=Y.classes.filter(c=>c!==C);saveLib();renderLib()}return}
-    if(r.name.trim()){C.name=r.name.trim();saveLib();renderLib();renderTabs()}
+    const u=(r.url||'').trim();if(u&&!/^https:\/\//i.test(u)){toast('Der Kurs-Link muss mit https:// beginnen',3000)}else if(u)C.url=u;else delete C.url;
+    if(r.name.trim())C.name=r.name.trim();saveLib();renderLib();renderTabs();buttons()
   },
   async bookMore(b){
     const M=metaOf(b.dataset.id);
@@ -2729,7 +2734,7 @@ function mergeTree(L,R,Bs){   // Schuljahre/Klassen: 3-Wege-Abgleich nach id
   const out=[],bm=new Map((Bs||[]).map(x=>[x.id,x])),rm=new Map(R.map(x=>[x.id,x])),seen=new Set();
   for(const l of L){seen.add(l.id);const r=rm.get(l.id),b=bm.get(l.id);
     if(!r){if(!b)out.push(l);continue}              // neu hier: behalten · dort gelöscht: weg
-    const n={...l,name:b&&l.name===b.name?r.name:l.name};if(l.prev!==r.prev){const v=b&&l.prev===b.prev?r.prev:l.prev;if(v)n.prev=v;else delete n.prev}if(l.classes||r.classes)n.classes=mergeTree(l.classes||[],r.classes||[],b&&b.classes);out.push(n)}
+    const n={...l,name:b&&l.name===b.name?r.name:l.name};if(l.prev!==r.prev){const v=b&&l.prev===b.prev?r.prev:l.prev;if(v)n.prev=v;else delete n.prev}if(l.url!==r.url){const v=b&&l.url===b.url?r.url:l.url;if(v)n.url=v;else delete n.url}if(l.classes||r.classes)n.classes=mergeTree(l.classes||[],r.classes||[],b&&b.classes);out.push(n)}
   for(const r of R)if(!seen.has(r.id)&&!bm.has(r.id))out.push(r);   // neu dort · hier gelöscht: weg
   return out;
 }
@@ -2902,8 +2907,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v52';
-const APP_VER='1.4.5';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v53';
+const APP_VER='1.5.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
