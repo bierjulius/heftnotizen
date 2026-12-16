@@ -48,7 +48,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .wd i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:var(--ink)}.wd.ers i{background:none;border:1.6px solid var(--ink)}
 .er i{display:block;width:var(--d);height:var(--d);border-radius:50%;border:1.6px solid var(--ink)}
 
-#info{margin-left:auto;padding:0 10px;font-size:13px;color:var(--mut);white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+#info{position:fixed;right:12px;top:70px;z-index:8;padding:5px 11px;border-radius:13px;background:rgba(28,32,42,.78);color:#fff;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;transition:opacity .35s}#info.on{opacity:1;transition:opacity .12s}
 body.empty #bar>*{visibility:hidden}
 #tabs>#cloudB{position:sticky;right:0;margin-left:auto;flex:none;background:var(--bar2)}
 #cloudB i{position:absolute;right:8px;bottom:9px;width:9px;height:9px;border-radius:50%;background:var(--ok,#0b8a44);box-shadow:0 0 0 2px var(--bar)}
@@ -91,7 +91,6 @@ body.empty #bar>*{visibility:hidden}
   </div>
   <div class="grp end">
     <button data-act="prev" aria-label="Letztes Jahr" title="Letztes Jahr: Stunden der zugeordneten Vorjahresklasse öffnen, nochmal tippen springt zurück. Lange drücken: andere Klasse zuordnen"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
-    <button data-act="page" aria-label="Neue Seite dahinter" title="Neue Seite hinter der aktuellen"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7"/><path d="M8.5 13.5h7"/></svg></button>
     
     <button data-act="panel" aria-label="Seitenübersicht" title="Seitenübersicht"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg></button>
   </div>
@@ -1984,9 +1983,13 @@ function buttons(){
   bar.querySelector('[data-act=redo]').disabled=!T||!T.redo.length;
   cloudBadge();
 }
+let infoT=0,infoV='';
 function showInfo(){
   if(!W||!B){infoEl.textContent='';return}
-  infoEl.textContent='Seite '+(curPage()+1)+'/'+NP()+' · '+Math.round(view.z/fitZ()*100)+' %';
+  const t='Seite '+(curPage()+1)+'/'+NP()+' · '+Math.round(view.z/fitZ()*100)+' %';
+  if(t!==infoEl.textContent||infoV!==view.y+'|'+view.z){   // nur beim Scrollen/Zoomen kurz einblenden
+    const moved=infoV&&infoV!==view.y+'|'+view.z;infoV=view.y+'|'+view.z;infoEl.textContent=t;
+    if(moved){infoEl.style.top=(bar.getBoundingClientRect().bottom+8)+'px';infoEl.classList.add('on');clearTimeout(infoT);infoT=setTimeout(()=>infoEl.classList.remove('on'),1200)}}
 }
 
 // ===== Seitenübersicht =====
@@ -2549,7 +2552,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v22';
+const APP_V='v23';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
