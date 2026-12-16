@@ -2400,6 +2400,18 @@ window.addEventListener('pagehide',flushAll);
 window.__hn={sync:()=>cloudSync(false),login:p=>cloudLogin(p),changed:()=>changed(),cloud:()=>cloud,lib:()=>lib,tab:()=>T,book:()=>B,shSel:()=>shSel,view:()=>view,stage:()=>({ox,oy})};
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+// ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
+const APP_V='v13';
+async function checkUpdate(){
+  if(location.protocol!=='https:'||document.hidden)return;
+  try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
+    const k='hn-upd-'+m[1],n=+(sessionStorage.getItem(k)||0);if(n>=2)return;sessionStorage.setItem(k,String(n+1));
+    if(act||dlgOpen){setTimeout(checkUpdate,5000);return}
+    try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(_){}
+    flushAll();toast('Neue Version wird geladen …',3000);setTimeout(()=>location.reload(),400)}catch(_){}
+}
+setTimeout(checkUpdate,3000);setInterval(checkUpdate,30*60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 // ===== Start =====
 (async()=>{
   await store.init();
