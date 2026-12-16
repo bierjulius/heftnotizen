@@ -123,7 +123,7 @@ body.empty #bar>*{visibility:hidden}
 #hint.off{opacity:0}
 #selmenu{position:absolute;display:none;gap:2px;align-items:center;padding:4px;border-radius:12px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.22);z-index:5}
 #selmenu.on{display:flex}
-#selmenu.img [data-sel=dup],#selmenu.img [data-sel=col],#selmenu:not(.img) [data-sel=rot],#selmenu.img [data-sel=keep]{display:none}#selmenu [data-sel=keep][aria-pressed=true]{background:#dbe6ff;color:#1f5fe0}
+#selmenu.img [data-sel=dup],#selmenu.img [data-sel=col],#selmenu:not(.img) [data-sel=rot],#selmenu.img [data-sel=keep]{display:none}#selmenu:not(.img) [data-sel=lock],#selmenu.lk [data-sel=rot],#selmenu.lk [data-sel=cut],#selmenu.lk [data-sel=del]{display:none}#selmenu [data-sel=keep][aria-pressed=true]{background:#dbe6ff;color:#1f5fe0}
 #selmenu .txt{height:40px}
 #selmenu .sw{width:36px;height:40px}#selmenu .sw i{width:20px;height:20px}
 #selmenu .del{color:var(--red)}
@@ -335,13 +335,13 @@ function cleanGr(g){if(!g||typeof g!=='object'||typeof g.t!=='string'||!g.cs||ty
   const P={};for(const [k,v] of Object.entries(g.P))if(/^[a-z]$/.test(k)&&Number.isFinite(+v))P[k]=+v;
   return{id:String(g.id||uid()),t:g.t.slice(0,200),P,cs}}
 const extra=s=>{const h=cleanSh(s.sh),g=cleanGr(s.gr);return{...(s.g?{g:1}:{}),...(s.cs?{cs:s.cs}:{}),...(h?{sh:h}:{}),...(g?{gr:g}:{})}};
-function packBook(b){return{id:b.id,pages:b.pages.map(p=>({id:p.id,...fmtOf(p),...(p.tpl&&p.tpl!=='karo'?{tpl:p.tpl}:{}),...(p.bg?{bg:{src:p.bg.src,x:p.bg.x,y:p.bg.y,w:p.bg.w,h:p.bg.h}}:{}),...(p.app&&p.app.length?{app:p.app.map(a=>({id:a.id,kind:a.kind,src:a.src,name:a.name,x:a.x,y:a.y,w:a.w,h:a.h,...(a.k?{k:a.k}:{}),...(a.snap?{snap:a.snap}:{})}))}:{}),...(p.img&&p.img.length?{img:p.img.map(m=>({id:m.id,src:m.src,x:m.x,y:m.y,w:m.w,h:m.h,...(m.r?{r:m.r}:{})}))}:{}),s:p.s.map(packS)}))}}
+function packBook(b){return{id:b.id,pages:b.pages.map(p=>({id:p.id,...fmtOf(p),...(p.tpl&&p.tpl!=='karo'?{tpl:p.tpl}:{}),...(p.bg?{bg:{src:p.bg.src,x:p.bg.x,y:p.bg.y,w:p.bg.w,h:p.bg.h}}:{}),...(p.app&&p.app.length?{app:p.app.map(a=>({id:a.id,kind:a.kind,src:a.src,name:a.name,x:a.x,y:a.y,w:a.w,h:a.h,...(a.k?{k:a.k}:{}),...(a.snap?{snap:a.snap}:{})}))}:{}),...(p.img&&p.img.length?{img:p.img.map(m=>({id:m.id,src:m.src,x:m.x,y:m.y,w:m.w,h:m.h,...(m.r?{r:m.r}:{}),...(m.lk?{lk:1}:{})}))}:{}),s:p.s.map(packS)}))}}
 // Gepackte Striche merken: große Stunden werden beim Speichern nicht jedes Mal komplett neu gerundet
 const packMemo=new WeakMap();
 function packS(s){const m=packMemo.get(s);if(m&&m.p===s.p&&m.n===s.p.length&&m.c===s.c&&m.w===s.w&&m.t===s.t&&m.sh===s.sh&&m.gr===s.gr&&m.cs===s.cs&&m.g===s.g)return m.o;
   const o={t:s.t,c:s.c,w:s.w,...extra(s),p:s.p.map((n,i)=>i%3===2?Math.round(n*100)/100:Math.round(n*10)/10)};packMemo.set(s,{p:s.p,n:s.p.length,c:s.c,w:s.w,t:s.t,sh:s.sh,gr:s.gr,cs:s.cs,g:s.g,o});return o}
 function unpackBook(d){
-  const pages=(d&&Array.isArray(d.pages)?d.pages:[]).map(p=>({id:p.id||uid(),tpl:TPL[p.tpl]?p.tpl:'karo',...(p.w?{w:okDim(p.w,PW),h:okDim(p.h,PH)}:{}),...(p.bg&&typeof p.bg.src==='string'&&p.bg.src.startsWith('data:image/')?{bg:{src:p.bg.src,x:+p.bg.x||0,y:+p.bg.y||0,w:+p.bg.w||okDim(p.w,PW),h:+p.bg.h||okDim(p.h,PH)}}:{}),...(Array.isArray(p.app)?{app:p.app.filter(a=>a&&(a.kind==='html'||a.kind==='url'||a.kind==='ggb')&&typeof a.src==='string').map(a=>({id:a.id||uid(),kind:a.kind,src:a.src,name:String(a.name||''),x:+a.x||0,y:+a.y||0,w:+a.w||400,h:+a.h||300,...(+a.k>0?{k:+a.k}:{}),...(typeof a.snap==='string'&&a.snap.startsWith('data:image/')?{snap:a.snap}:{})}))}:{}),...(Array.isArray(p.img)?{img:p.img.filter(m=>m&&typeof m.src==='string'&&m.src.startsWith('data:image/')).map(m=>({id:m.id||uid(),src:m.src,x:+m.x||0,y:+m.y||0,w:+m.w||100,h:+m.h||100,...(+m.r?{r:+m.r}:{})}))}:{}),s:(Array.isArray(p.s)?p.s:[])
+  const pages=(d&&Array.isArray(d.pages)?d.pages:[]).map(p=>({id:p.id||uid(),tpl:TPL[p.tpl]?p.tpl:'karo',...(p.w?{w:okDim(p.w,PW),h:okDim(p.h,PH)}:{}),...(p.bg&&typeof p.bg.src==='string'&&p.bg.src.startsWith('data:image/')?{bg:{src:p.bg.src,x:+p.bg.x||0,y:+p.bg.y||0,w:+p.bg.w||okDim(p.w,PW),h:+p.bg.h||okDim(p.h,PH)}}:{}),...(Array.isArray(p.app)?{app:p.app.filter(a=>a&&(a.kind==='html'||a.kind==='url'||a.kind==='ggb')&&typeof a.src==='string').map(a=>({id:a.id||uid(),kind:a.kind,src:a.src,name:String(a.name||''),x:+a.x||0,y:+a.y||0,w:+a.w||400,h:+a.h||300,...(+a.k>0?{k:+a.k}:{}),...(typeof a.snap==='string'&&a.snap.startsWith('data:image/')?{snap:a.snap}:{})}))}:{}),...(Array.isArray(p.img)?{img:p.img.filter(m=>m&&typeof m.src==='string'&&m.src.startsWith('data:image/')).map(m=>({id:m.id||uid(),src:m.src,x:+m.x||0,y:+m.y||0,w:+m.w||100,h:+m.h||100,...(+m.r?{r:+m.r}:{}),...(m.lk?{lk:1}:{})}))}:{}),s:(Array.isArray(p.s)?p.s:[])
     .filter(s=>s&&Array.isArray(s.p)&&s.p.length>=3&&s.p.length%3===0)
     .map(s=>bbox({t:s.t==='m'?'m':'p',c:String(s.c),w:+s.w||3,...extra(s),p:s.p.map(Number)}))}));
   if(!pages.length)pages.push({id:uid(),s:[]},{id:uid(),s:[]});
@@ -553,8 +553,10 @@ function drawLive(){
       if(r!==im){setT(x,t);paintImg(x,r)}
       setT(x,t);const q=imC(r);x.translate(q.x,q.y);if(r.r)x.rotate(r.r);
       x.setLineDash([6/view.z,5/view.z]);x.lineWidth=1.5/view.z;x.strokeStyle='#1f5fe0';x.strokeRect(-r.w/2,-r.h/2,r.w,r.h);x.setLineDash([]);
-      x.beginPath();x.moveTo(0,-r.h/2);x.lineTo(0,-r.h/2-30/view.z);x.stroke();
-      for(const [hx,hy] of [[r.w/2,r.h/2],[0,-r.h/2-30/view.z]]){x.beginPath();x.arc(hx,hy,9/view.z,0,Math.PI*2);x.fillStyle='#1f5fe0';x.fill();x.lineWidth=2/view.z;x.strokeStyle='#fff';x.stroke()}
+      {const z=view.z,bx=r.w/2-16/z,by=-r.h/2+16/z;x.beginPath();x.arc(bx,by,13/z,0,Math.PI*2);x.fillStyle=im.lk?'#1f5fe0':'rgba(255,255,255,.92)';x.fill();x.lineWidth=1.5/z;x.strokeStyle='#1f5fe0';x.stroke();   // Schloss oben rechts am Bild
+        const fc=im.lk?'#fff':'#1f5fe0';x.fillStyle=fc;x.fillRect(bx-5/z,by-.5/z,10/z,7.5/z);x.beginPath();if(im.lk)x.arc(bx,by-1/z,3.3/z,Math.PI,0);else x.arc(bx+3.3/z,by-2.5/z,3.3/z,Math.PI*1.05,-.15);x.lineWidth=1.9/z;x.strokeStyle=fc;x.stroke()}
+      if(!im.lk){x.beginPath();x.moveTo(0,-r.h/2);x.lineTo(0,-r.h/2-30/view.z);x.stroke();
+      for(const [hx,hy] of [[r.w/2,r.h/2],[0,-r.h/2-30/view.z]]){x.beginPath();x.arc(hx,hy,9/view.z,0,Math.PI*2);x.fillStyle='#1f5fe0';x.fill();x.lineWidth=2/view.z;x.strokeStyle='#fff';x.stroke()}}
     }else{
     setT(x);
     x.setLineDash([6/view.z,5/view.z]);x.lineWidth=1.5/view.z;x.strokeStyle='#1f5fe0';
@@ -732,6 +734,7 @@ const selActs={
   async take(){if(!copySel()||!lib.pb)return;sel=null;await prevYear();if(!B)return;const c=toC(W/2,H/2);pasteAt(c.x,c.y);toast('In die aktuelle Stunde übernommen – zum Verschieben ziehen',3500)},
   xf(b){openPop('xf',b)},
   keep(b){tfKeep=!tfKeep;b.setAttribute('aria-pressed',tfKeep);toast(tfKeep?'Original bleibt beim Strecken, Spiegeln und Drehen stehen':'Original wird beim Transformieren verändert',2500)},
+  lock(){const {pi,im}=sel.img;replaceImg(pi,im,{...im,lk:!im.lk});toast(im.lk?'Bild entsperrt':'Bild gesperrt – lässt sich nicht mehr verschieben oder löschen',2200)},
   rot(){const {pi,im}=sel.img;replaceImg(pi,im,{...im,r:(((im.r||0)+Math.PI/2)%(2*Math.PI))})},
   del(){if(sel.img){replaceImg(sel.img.pi,sel.img.im,null);toast('Bild gelöscht');return}const n=sel.items.length;editSel(()=>[]);toast(n+(n===1?' Strich':' Striche')+' gelöscht')},
   dup(){pushUndo();const copies=sel.items.map(it=>moved(it,K,K));
@@ -802,7 +805,7 @@ function pasteAt(cx,cy){
   const ox=Math.max(0,Math.min(BW()-clip.w,cx-clip.w/2)),oy=Math.max(0,cy-clip.h/2),items=[];let img=null;
   pushUndo();
   for(const s0 of clip.s){const j=pageAt((s0.b[1]+s0.b[3])/2+oy),s=shiftS(s0,ox,oy-pageTop(j));B.pages[j].s=B.pages[j].s.concat([s]);items.push({pi:j,s})}
-  for(const m of clip.img){const j=pageAt(m.y+m.h/2+oy),im={...m,id:uid(),x:m.x+ox,y:m.y+oy-pageTop(j)};const pg=B.pages[j];pg.img=(pg.img||[]).concat([im]);img={pi:j,im}}
+  for(const m of clip.img){const j=pageAt(m.y+m.h/2+oy),im={...m,id:uid(),lk:0,x:m.x+ox,y:m.y+oy-pageTop(j)};const pg=B.pages[j];pg.img=(pg.img||[]).concat([im]);img={pi:j,im}}
   changed();tool='lasso';
   if(img&&!items.length)selImg(img.pi,img.im);else setSel(items);
   buttons();draw(7);
@@ -818,7 +821,7 @@ onTap(pasteEl,()=>{hidePaste();if(pasteC)pasteAt(pasteC.x,pasteC.y)});
 document.addEventListener('pointerdown',e=>{if(pasteEl.classList.contains('on')&&!pasteEl.contains(e.target))hidePaste()},true);
 function placeMenu(){
   if(!sel||(act&&(act.k==='move'||act.k==='resize'||act.k==='rotate'||act.k==='tf'))){selmenu.classList.remove('on');return}
-  selmenu.classList.toggle('img',!!sel.img);selmenu.classList.toggle('pv',!!(lib.pb&&B&&B.id===lib.pb.to));
+  selmenu.classList.toggle('img',!!sel.img);selmenu.classList.toggle('lk',!!(sel.img&&sel.img.im.lk));selmenu.classList.toggle('pv',!!(lib.pb&&B&&B.id===lib.pb.to));
   const b=sel.box,X=(b[0]+b[2])/2,sx=(X-view.x)*view.z,top=(b[1]-view.y)*view.z,bot=(b[3]-view.y)*view.z;
   selmenu.classList.add('on');
   const w=selmenu.offsetWidth,h=selmenu.offsetHeight;
@@ -1124,6 +1127,7 @@ function shapeTap(c){const pi=pageAt(c.y),pg=B&&B.pages[pi];shSel=null;
   if(pg){const y=c.y-pageTop(pi);for(let i=pg.s.length-1;i>=0;i--){const s=pg.s[i];
     if(s.gr&&lineHit(s,c.x,y)){openGraphPanel(pi,s.gr,s.c,s.w);break}
     if(s.sh&&shHit(s,c.x,y)){shSel={pi,s};break}}}
+  if(!shSel){const h=hitImg(c);if(h){if(!(sel&&sel.img&&sel.img.im===h.im))selImg(h.pi,h.im)}else if(sel)sel=null}else if(sel)sel=null;
   draw(4)}
 function shHandleAt(c){if(!shSel)return -1;const t=pageTop(shSel.pi),H=shHandles(shSel.s.sh);let bi=-1,bd=24/view.z;
   H.forEach(([x,y],i)=>{const d=Math.hypot(x-c.x,y+t-c.y);if(d<bd){bd=d;bi=i}});return bi}
@@ -1367,6 +1371,13 @@ function hitImg(c){
     for(let k=L.length-1;k>=0;k--){const m=L[k],q=imC(m),l=rot(c.x-q.x,c.y-t-q.y,-(m.r||0));if(Math.abs(l.x)<=m.w/2&&Math.abs(l.y)<=m.h/2)return{pi,im:m}}}
   return null;
 }
+// Auswahl anfassen (Stift oder Finger): Griffe, Transformieren, Verschieben – gesperrte Bilder bleiben, wo sie sind
+function lockHit(c){if(!sel||!sel.img)return false;const {pi,im}=sel.img,z=view.z,q=imPt(im,im.w/2-16/z,-im.h/2+16/z);return Math.hypot(c.x-q.x,c.y-pageTop(pi)-q.y)<16/z}
+function grabSel(c,id,touch){if(!sel)return false;if(lockHit(c)){selActs.lock();return 'lock'}const lk=sel.img&&sel.img.im.lk;
+  const hk=!lk&&onHandle(c);if(hk){act={k:hk,id,tmp:null,set:new Set([sel.img.im]),touch};return true}
+  const th=tfHit(c);if(th){act={k:'tf',id,h:th,c0:c,F:null,set:new Set(sel.items.map(i=>i.s)),touch};return true}
+  if(inBox(c,8/view.z)){if(lk){toast('Bild ist gesperrt – zum Entsperren das Schloss oben rechts antippen',2200);return false}act={k:'move',id,c0:c,dx:0,dy:0,set:new Set(sel.img?[sel.img.im]:sel.items.map(i=>i.s)),touch};return true}
+  return false}
 function onHandle(c){if(!sel||!sel.img)return null;const {pi,im}=sel.img,t=pageTop(pi),R=18/view.z;
   const rs=imPt(im,im.w/2,im.h/2),ro=imPt(im,0,-im.h/2-30/view.z);
   if(Math.hypot(c.x-rs.x,c.y-t-rs.y)<R)return'resize';if(Math.hypot(c.x-ro.x,c.y-t-ro.y)<R)return'rotate';return null}
@@ -1657,6 +1668,7 @@ stage.addEventListener('pointerdown',e=>{
     if(act)return;                                   // Handballen beim Schreiben
     if(shSel&&!touches.size&&!toolG){const q=pt(e),hi=shHandleAt(toC(q.sx,q.sy));
       if(hi>=0){act={k:'shape',id:e.pointerId,h:hi,tmp:null,set:new Set([shSel.s])};try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
+    if(sel&&!touches.size&&!toolG){const q=pt(e);const gr=grabSel(toC(q.sx,q.sy),e.pointerId,true);if(gr==='lock'){draw(4);return}if(gr){try{stage.setPointerCapture(e.pointerId)}catch(_){}glideId++;draw(6);return}}
     if(toolG){
       if(toolG.st.k==='geoMove'&&toolG.ptrs.size===1){toolG.ptrs.set(e.pointerId,pt(e));try{stage.setPointerCapture(e.pointerId)}catch(_){}geoTwoStart()}
       return;
@@ -1683,10 +1695,8 @@ stage.addEventListener('pointerdown',e=>{
   if(shSel){const hi=shHandleAt(c);if(hi>=0){act={k:'shape',id:e.pointerId,h:hi,tmp:null,set:new Set([shSel.s])};draw(6);return}shSel=null;draw(4)}
   const tst=toolDown(c,e.pointerType);
   if(tst){act={k:'tool',id:e.pointerId,st:tst};draw(4);return}
+  if(sel){const gr=grabSel(c,e.pointerId,false);if(gr){draw(gr==='lock'?4:6);return}}
   if(tool==='lasso'){
-    const hk=onHandle(c);if(hk){act={k:hk,id:e.pointerId,tmp:null,set:new Set([sel.img.im])};draw(6);return}
-    const th=tfHit(c);if(th){act={k:'tf',id:e.pointerId,h:th,c0:c,F:null,set:new Set(sel.items.map(i=>i.s))};draw(6);return}
-    if(inBox(c,8/view.z)){act={k:'move',id:e.pointerId,c0:c,dx:0,dy:0,set:new Set(sel.img?[sel.img.im]:sel.items.map(i=>i.s))};draw(6);return}
     sel=null;act={k:'lasso',id:e.pointerId,pts:[c.x,c.y]};draw(4);return;
   }
   if(sel){sel=null;draw(4)}
@@ -1700,7 +1710,7 @@ stage.addEventListener('pointerdown',e=>{
 });
 
 stage.addEventListener('pointermove',e=>{
-  if(e.pointerType==='touch'&&act&&act.k==='shape'&&act.id===e.pointerId){step(e);draw(6);return}
+  if(e.pointerType==='touch'&&act&&act.id===e.pointerId&&(act.k==='shape'||act.touch)){step(e);draw(6);return}
   if(e.pointerType==='touch'){
     if(toolG&&toolG.ptrs.has(e.pointerId)){const q=pt(e);toolG.ptrs.set(e.pointerId,q);
       if(toolG.two)geoTwoMove();else toolMove(toolG.st,toC(q.sx,q.sy));return}
@@ -1755,6 +1765,7 @@ function hold(){
 
 function up(e){
   if(act&&act.k==='shape'&&act.id===e.pointerId){const a=act;act=null;shCommit(a);return}
+  if(act&&act.touch&&act.id===e.pointerId){finish();return}
   if(e.pointerType==='touch'){
     if(toolG&&toolG.ptrs.delete(e.pointerId)){
       if(!toolG.ptrs.size){const st=toolG.st;toolG=null;toolUp(st)}
@@ -2597,7 +2608,7 @@ window.__hn={top:i=>pageTop(i),act:()=>act&&{k:act.k,h:act.h&&act.h.k,deg:act.de
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v23';
+const APP_V='v25';
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
   try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='(v\d+)'/);if(!m||m[1]===APP_V)return;
