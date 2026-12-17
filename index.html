@@ -49,8 +49,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .er i{display:block;width:var(--d);height:var(--d);border-radius:50%;border:1.6px solid var(--ink)}
 
 #info{position:fixed;right:12px;top:70px;z-index:8;padding:5px 11px;border-radius:13px;background:rgba(28,32,42,.78);color:#fff;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;transition:opacity .35s}#info.on{opacity:1;transition:opacity .12s}
-body.empty #bar>*{visibility:hidden}
-#tabs>#cloudB{position:sticky;right:0;margin-left:auto;flex:none;background:var(--bar2)}
+body.empty #bar button:not([data-act=lib]):not(#cloudB){visibility:hidden}
+#tabs{display:none!important}#cloudB{position:relative}
 #cloudB i{position:absolute;right:8px;bottom:9px;width:9px;height:9px;border-radius:50%;background:var(--ok,#0b8a44);box-shadow:0 0 0 2px var(--bar)}
 #cloudB[data-s=wait] i,#cloudB[data-s=busy] i{background:#e8900c}
 #cloudB[data-s=busy] i{animation:cpulse 1s ease-in-out infinite alternate}
@@ -61,6 +61,9 @@ body.empty #bar>*{visibility:hidden}
 </style>
 <nav id="tabs" aria-label="Geöffnete Notizbücher"></nav>
 <header id="bar">
+  <div class="grp">
+    <button data-act="lib" aria-label="Bibliothek" title="Bibliothek"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16 5l3.5-1 3 15.5-3.5 1z"/></svg></button>
+  </div>
   <div class="grp">
     <button data-tool="pen" aria-label="Stift" title="Stift"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
     <button data-tool="marker" aria-label="Textmarker" title="Textmarker"><svg viewBox="0 0 24 24"><path d="M14.5 3.5l6 6-8 8-6-6z" fill="#f5c400" fill-opacity=".35"/><path d="M6.5 11.5l-2.5 6 2.5 2.5 6-2.5"/><path d="M3 21h4"/></svg></button>
@@ -95,6 +98,7 @@ body.empty #bar>*{visibility:hidden}
     <button data-act="prev" aria-label="Letztes Jahr" title="Letztes Jahr: Stunden der zugeordneten Vorjahresklasse öffnen, nochmal tippen springt zurück. Lange drücken: andere Klasse zuordnen"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/></svg></button>
   </div>
   <div class="grp end">
+    <button data-act="cloud" id="cloudB" hidden aria-label="Cloud-Abgleich" title="Cloud-Abgleich"><svg viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.5 4.5 0 007 18z"/></svg><i></i></button>
     <button data-act="panel" aria-label="Seitenübersicht" title="Seitenübersicht"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg></button>
   </div>
   <span id="info"></span>
@@ -2193,6 +2197,7 @@ const acts={
     if(D.fullscreenElement||D.webkitFullscreenElement){(D.exitFullscreen||D.webkitExitFullscreen).call(D)}
     else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500));else toast('Vollbild ist hier nicht möglich. Tipp: In Safari „Zum Home-Bildschirm“ hinzufügen.',4500)}},
   geo:()=>toggleGeo(),graph:()=>insertGraph(),applet:()=>insertApplet(),pdfin:()=>pdfPick.click(),pdfout:()=>exportPDF(),gnout:()=>exportGoodNotes(),share:()=>shareDialog(),image:()=>{imgPickCb=null;imgPick.click()},timer:()=>addTimer(),calc:()=>{const u=calcLP?'https://casio-education.eu/':'https://classpad.net/note/#/tools/math';calcLP=false;if(u.includes('education')){const w=window.open(u,'classpad');if(!w)location.href=u;return}const w=window.open('','classpad');if(!w){location.href=u;return}let fresh=false;try{fresh=w.location.href==='about:blank'}catch(_){}if(fresh)w.location.href=u;w.focus()},dim:()=>{tool=tool==='dim'?'pen':'dim';closePop();buttons();if(tool==='dim')toast('Bemaßung: Strecke oder Winkel mit dem Stift nachfahren, Fläche schraffieren',3500)},paste:()=>{const c=toC(W/2,H/2);pasteAt(c.x,c.y)},cmp:()=>toggleCmp(),coord:()=>insertCoord(),
+  lib(){showLib()},cloud(){cloudDialog()},
   panel(){pagesEl.classList.toggle('on');refreshPanel(true);buttons()},
   prev:f=>prevYear(f===true)
 };
@@ -2272,7 +2277,7 @@ onTap(pop,b=>{
   if(d.ma){closePop();acts[d.ma]();buttons()}
   if(d.xf){closePop();if(!sel||sel.img)return;xf={k:d.xf};toast(XFHINT[d.xf],6000);draw(4)}
 });
-document.addEventListener('pointerdown',e=>{if(pop.classList.contains('on')&&!pop.contains(e.target)&&!e.target.closest('[data-act=math],[data-col]'))closePop()},true);
+document.addEventListener('pointerdown',e=>{if(pop.classList.contains('on')&&!pop.contains(e.target)&&!e.target.closest('[data-act=math],[data-col],[data-wid]'))closePop()},true);
 // Langes Drücken auf Farbe, Stärke oder Radierer
 let lpT=0,lpFired=false,lpPos=null;
 const LP_MS=450;   // überall gleich langes Drücken
@@ -2294,10 +2299,10 @@ onTap(bar,b=>{
   const d=b.dataset;
   if(d.tool){tool=d.tool;if(tool!=='lasso'&&sel){sel=null;draw(4)}}
   else if(d.col){const was=b.getAttribute('aria-pressed')==='true';if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}sel=null;draw(4);if(was&&popKind!=='color')openPop('color',b,d.col);else if(popKind)closePop()}
-  else if(d.wid){if(isM())mwid=+d.wid;else if(isE())esize=+d.wid;else{wid=+d.wid;tool='pen'}sel=null;draw(4)}
+  else if(d.wid){const was=b.getAttribute('aria-pressed')==='true';if(isM())mwid=+d.wid;else if(isE())esize=+d.wid;else{wid=+d.wid;tool='pen'}sel=null;draw(4);if(was&&popKind!=='width')openPop('width',b,d.wid);else if(popKind)closePop()}
   else if(d.emode)emode=d.emode;
   else if(d.esize)esize=+d.esize;
-  else if(d.act&&B)acts[d.act]();
+  else if(d.act&&(B||d.act==='lib'||d.act==='cloud'))acts[d.act]();
   buttons();
 });
 onTap(selmenu,b=>{if(sel)selActs[b.dataset.sel](b)});
@@ -2327,7 +2332,7 @@ function buttons(){
 let infoT=0,infoV='';
 function showInfo(){
   if(!W||!B){infoEl.textContent='';return}
-  const t='Seite '+(curPage()+1)+'/'+NP()+' · '+Math.round(view.z/fitZ()*100)+' %';
+  const t=tabLabel(B.id).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'")+' · Seite '+(curPage()+1)+'/'+NP()+' · '+Math.round(view.z/fitZ()*100)+' %';
   if(t!==infoEl.textContent||infoV!==view.y+'|'+view.z){   // nur beim Scrollen/Zoomen kurz einblenden
     const moved=infoV&&infoV!==view.y+'|'+view.z;infoV=view.y+'|'+view.z;infoEl.textContent=t;
     if(moved){infoEl.style.top=(bar.getBoundingClientRect().bottom+8)+'px';infoEl.classList.add('on');clearTimeout(infoT);infoT=setTimeout(()=>infoEl.classList.remove('on'),1200)}}
@@ -2387,7 +2392,7 @@ function tabLabel(id){if(isClassDoc(id)){const c=classOf(id.slice(6));return'<b>
 function renderTabs(){
   tabsEl.innerHTML='<button data-t="lib" aria-label="Bibliothek" title="Bibliothek"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16 5l3.5-1 3 15.5-3.5 1z"/></svg></button>'+
     lib.tabs.map(id=>`<div class="tab${B&&B.id===id?' on':''}"><button class="tt" data-t="go" data-id="${id}">${tabLabel(id)}</button><button class="tx" data-t="close" data-id="${id}" aria-label="Tab schließen" title="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')+
-    '<button data-t="cloud" id="cloudB" hidden aria-label="Cloud-Abgleich" title="Cloud-Abgleich"><svg viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.5 4.5 0 007 18z"/></svg><i></i></button>';
+    '';
   cloudBadge();
   const on=tabsEl.querySelector('.tab.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   body.classList.toggle('empty',!B);
@@ -2902,8 +2907,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v55';
-const APP_VER='1.5.2';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v56';
+const APP_VER='1.6.0';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
