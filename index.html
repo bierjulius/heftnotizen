@@ -2258,7 +2258,7 @@ function widthPrev(){const slot=+pop.dataset.slot,c=pop.querySelector('canvas.pr
   pop.querySelector('.lab').textContent=(WA()[slot]/MM).toFixed(2).replace('.',',')+' mm'}
 function setColor(slot,c){if(isM()){MCOLORS[slot]=c;mcol=+slot}else{COLORS[slot]=c;col=+slot;tool='pen'}styleSlots();savePal();buttons();for(const b of pop.querySelectorAll('[data-pc]'))b.setAttribute('aria-pressed',b.dataset.pc===c)}
 function setWidth(slot,w){if(isM()){MWIDTHS[slot]=w;mwid=+slot}else if(isE()){ERASE[slot]=w;esize=+slot}else{WIDTHS[slot]=w;wid=+slot;tool='pen'}styleSlots();savePal();buttons()}
-function styleSlots(){txStyleSlots();
+function styleSlots(){txStyleSlots();selmenu.querySelectorAll('[data-sel=col]').forEach((b,i)=>{const c=COLORS[i];if(!c)return;b.dataset.c=c;b.style.setProperty('--c',c);b.setAttribute('aria-label','In dieser Farbe färben')});
   const C=CA(),Wd=WA(),mk=isM();
   bar.querySelectorAll('[data-col]').forEach(b=>{b.style.setProperty('--c',C[+b.dataset.col]);b.title=b.ariaLabel='Farbe '+(+b.dataset.col+1)+' (lang drücken zum Ändern)'});
   bar.querySelectorAll('[data-wid]').forEach(b=>{b.style.setProperty('--d',Math.max(3,Math.min(22,isE()?3+Wd[+b.dataset.wid]*.75:mk?3+Wd[+b.dataset.wid]*.62:2+Wd[+b.dataset.wid]*1.6))+'px');b.classList.toggle('ers',isE());b.title='Stärke '+(+b.dataset.wid+1)+' (lang drücken zum Ändern)'});
@@ -2272,7 +2272,7 @@ onTap(pop,b=>{
   if(d.ma){closePop();acts[d.ma]();buttons()}
   if(d.xf){closePop();if(!sel||sel.img)return;xf={k:d.xf};toast(XFHINT[d.xf],6000);draw(4)}
 });
-document.addEventListener('pointerdown',e=>{if(pop.classList.contains('on')&&!pop.contains(e.target)&&!e.target.closest('[data-act=math]'))closePop()},true);
+document.addEventListener('pointerdown',e=>{if(pop.classList.contains('on')&&!pop.contains(e.target)&&!e.target.closest('[data-act=math],[data-col]'))closePop()},true);
 // Langes Drücken auf Farbe, Stärke oder Radierer
 let lpT=0,lpFired=false,lpPos=null;
 const LP_MS=450;   // überall gleich langes Drücken
@@ -2293,7 +2293,7 @@ onTap(bar,b=>{
   if(lpFired){lpFired=false;return}
   const d=b.dataset;
   if(d.tool){tool=d.tool;if(tool!=='lasso'&&sel){sel=null;draw(4)}}
-  else if(d.col){if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}sel=null;draw(4)}
+  else if(d.col){const was=b.getAttribute('aria-pressed')==='true';if(isM())mcol=+d.col;else{col=+d.col;tool='pen'}sel=null;draw(4);if(was&&popKind!=='color')openPop('color',b,d.col);else if(popKind)closePop()}
   else if(d.wid){if(isM())mwid=+d.wid;else if(isE())esize=+d.wid;else{wid=+d.wid;tool='pen'}sel=null;draw(4)}
   else if(d.emode)emode=d.emode;
   else if(d.esize)esize=+d.esize;
@@ -2902,8 +2902,8 @@ window.__hn={shG:()=>shSel&&{n:shSel.grp.length,h:shGH().map(h=>h[2].length)},to
 // ===== Offline-Fähigkeit (nur auf der eigenen Adresse) =====
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 // ===== Updates: neue Version erkennen (z. B. in der Home-Bildschirm-App, die lange offen bleibt) und neu laden =====
-const APP_V='v54';
-const APP_VER='1.5.1';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
+const APP_V='v55';
+const APP_VER='1.5.2';   // sichtbare Versionsnummer: Hauptversion.Funktionen.Korrekturen; APP_V zählt intern für das Auto-Update
 $('lVer').textContent='Version '+APP_VER;$('lVer').title='Build '+APP_V.slice(1);
 async function checkUpdate(){
   if(location.protocol!=='https:'||document.hidden)return;
